@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ChargeLedger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="application-name" content="ChargeLedger">
+<meta name="robots" content="noindex">
+<title>ChargeLedger</title>
+<meta name="claude:search" content="An interactive calculator that prices home electric-vehicle charging sessions on Ontario-style time-of-use electricity rates. It splits each session's energy into off-peak, mid-peak and on-peak hours, and shows totals, a 24-hour charging profile, monthly costs and a sortable session table. Rates, the hour-by-hour peak windows for summer and winter, charging-timing assumptions and the date range can be changed, and new sessions can be added from a CSV or Excel spreadsheet. Similar to an EV charging log or hydro bill estimator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#5a6470,#9aa5b1);--line:light-dark(#e3e7ec,#262d35);--panel:light-dark(#f4f6f8,#171d23);--slab:#ffd84a;--off:light-dark(#76a832,#8cc443);--mid:light-dark(#d9b51c,#e6c636);--on:light-dark(#c4553d,#e0705a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.05;font-weight:800;margin:0 0 10px;letter-spacing:-.02em;max-width:22ch}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px;font-weight:800}
+p{margin:0}
+.sub{color:var(--mute);max-width:68ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:28px;border-top:2px solid var(--ink)}
+.kpi{padding:16px 18px 14px 0}
+.kpi b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;color:var(--mute)}
+.kpi.hero{background:var(--slab);color:#101418;padding-left:18px}
+.kpi.hero span{color:#3d3a2a}
+.split{display:flex;height:14px;border-radius:3px;overflow:hidden;background:var(--line)}
+.split i{display:block;height:100%}
+.o{background:var(--off)}.m{background:var(--mid)}.n{background:var(--on)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:10px;padding:20px}
+.panel h3{font-size:15px;margin:0 0 10px;font-weight:700}
+.panel section+section{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+label{font-size:14px;color:var(--mute)}
+.rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rates label{display:grid;gap:4px}
+.rates label::before{content:"";height:4px;border-radius:2px;background:var(--c)}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=number],input[type=search],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button:hover{border-color:var(--mute)}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.seg{display:grid;gap:6px}
+.seg label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;color:var(--ink);min-height:44px}
+.seg label:has(input:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.seg small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.seg input{margin-top:4px;accent-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.note{font-size:13px;color:var(--mute);margin-top:8px;line-height:1.45}
+.seas{font-size:14px;font-weight:700;margin-top:10px}
+.hgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0 4px}
+.hgrid button{min-height:44px;padding:2px;border:0;border-radius:6px;font-size:13px;font-weight:700;color:#101418;line-height:1.15}
+.hgrid button small{display:block;font-size:11px;font-weight:600;opacity:.85}
+.hgrid .p0{background:var(--off)}.hgrid .p1{background:var(--mid)}.hgrid .p2{background:var(--on);color:light-dark(#fff,#101418)}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:14px;display:grid;gap:10px;transition:border-color .15s}
+.drop.over{border-color:var(--ink);background:var(--bg)}
+.pick{display:flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;cursor:pointer;text-align:center}
+.pick:has(input:focus-visible){outline:3px solid #2f7de1;outline-offset:2px}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+.chart{margin-top:14px}
+#hours{width:100%;height:260px;display:block}
+.strip{display:grid;grid-template-columns:7.5em minmax(0,1fr);align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:6px}
+.strip .split{height:12px}
+.months{display:grid;gap:10px;margin-top:14px}
+.mo{display:grid;grid-template-columns:4.2em minmax(0,1fr) 5.2em;gap:12px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}
+.mo .split{height:22px;background:transparent}
+.mo b{text-align:right}
+.mo em{font-style:normal;color:var(--mute);font-size:13px;display:block;text-align:right;font-weight:400}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:14px 0}
+.tools input{max-width:280px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:600;padding:10px 8px;border-bottom:2px solid var(--ink);white-space:nowrap}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:3px solid #2f7de1}
+th[aria-sort] button::after{content:" ↓"}th[aria-sort=ascending] button::after{content:" ↑"}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.r,th.r{text-align:right}
+tbody tr.s{cursor:pointer}
+tbody tr.s:hover{background:var(--panel)}
+td .split{width:120px;height:10px}
+tr.det td{background:var(--panel);padding:14px 12px}
+.tl{position:relative;margin:8px 0 4px}
+.tl .split{height:18px;border-radius:4px}
+.tl .ch{position:absolute;top:-4px;bottom:-4px;border:2px solid var(--ink);border-radius:5px}
+.tlx{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.new{display:inline-block;font-size:12px;font-weight:700;padding:0 7px;border-radius:20px;background:var(--slab);color:#101418;margin-left:6px;vertical-align:1px}
+#msg{font-size:14px;color:var(--ink)}
+footer{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.s{border-bottom:1px solid var(--line)}td.r{text-align:start}tr.det td{padding-inline-start:12px}tr.det td::before{display:none}}
+body{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (display-mode:standalone){html{-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent.replace(/[↑↓]/g,'').trim()||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1 id="title">Your home charging, priced on time-of-use rates</h1>
+  <p class="sub" id="lede">Loading your sessions…</p>
+  <div class="kpis" id="kpis"></div>
+  <div style="margin-top:18px">
+   <div class="split" id="totsplit" style="height:18px"></div>
+   <div class="legend"><span style="--c:var(--off)" id="lg-o">Off-peak</span><span style="--c:var(--mid)" id="lg-m">Mid-peak</span><span style="--c:var(--on)" id="lg-n">On-peak</span></div>
+  </div>
+ </div>
+</header>
+
+<main class="band" style="padding-top:0">
+ <div class="wrap grid">
+  <div>
+   <h2 id="hrsTitle">When your car draws power</h2>
+   <p class="sub">Energy delivered in each hour of the day across all sessions in range, coloured by the price it was billed at.</p>
+   <div class="chart"><svg id="hours" role="img" aria-label="Energy by hour of day"></svg></div>
+   <div class="strip"><span id="swl">Winter weekdays</span><div class="split" id="sw"></div></div>
+   <div class="strip"><span id="ssl">Summer weekdays</span><div class="split" id="ss"></div></div>
+   <div class="strip" id="wkrow"><span id="wkl">Weekends, holidays</span><div class="split"><i class="o" style="width:100%"></i></div></div>
+   <div class="tlx" style="margin-left:calc(7.5em + 10px)"><span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span></div>
+
+   <h2 style="margin-top:40px">Cost by month</h2>
+   <p class="sub">Bar length is the month's energy cost; the split shows which price period it came from.</p>
+   <div class="months" id="months"></div>
+  </div>
+
+  <aside class="panel" aria-label="Settings">
+   <section id="drop">
+    <h3>Add new sessions</h3>
+    <div class="drop" id="dropzone">
+     <label class="pick" for="file">Choose a CSV or Excel file<input type="file" id="file" accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"></label>
+     <p class="note" style="margin:0">Or drop it here. Needs a start time and an energy (kWh) column; stop time, plugged-in and charging durations and cost are used when present.</p>
+     <div class="seg" id="imode">
+      <label><input type="radio" name="imode" value="add" id="im-add" checked><span>Add to my sessions<small>Sessions already in the list are skipped.</small></span></label>
+      <label><input type="radio" name="imode" value="replace" id="im-rep"><span>Replace all sessions<small>Price only what is in the file.</small></span></label>
+     </div>
+    </div>
+    <p id="msg" class="note" role="status"></p>
+   </section>
+   <section>
+    <h3>Rates, ¢ per kWh</h3>
+    <div class="rates">
+     <label style="--c:var(--off)">Off-peak<input type="number" id="r-o" step="0.1" min="0" inputmode="decimal"></label>
+     <label style="--c:var(--mid)">Mid-peak<input type="number" id="r-m" step="0.1" min="0" inputmode="decimal"></label>
+     <label style="--c:var(--on)">On-peak<input type="number" id="r-n" step="0.1" min="0" inputmode="decimal"></label>
+    </div>
+    <p class="note">Residential time-of-use, effective Nov 1, 2026 – Apr 30, 2027: 9.1 / 14.6 / 18.9¢. Applied to every session; change them to price an older period.</p>
+   </section>
+   <section>
+    <h3>Peak-time windows on weekdays</h3>
+    <p class="note" style="margin:0">Tap an hour to switch it between off-, mid- and on-peak. Each box is the hour starting at that time.</p>
+    <div class="seas">Winter</div>
+    <div class="hgrid" id="g-w" aria-label="Winter weekday hours"></div>
+    <div class="seas">Summer</div>
+    <div class="hgrid" id="g-s" aria-label="Summer weekday hours"></div>
+    <div class="row2" style="margin-top:10px">
+     <label>Summer starts<select id="sm0"></select></label>
+     <label>Summer ends<select id="sm1"></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="wk"> Weekends are all off-peak</label>
+    <label class="chk" style="margin-top:-8px"><input type="checkbox" id="hol"> Ontario holidays are off-peak</label>
+    <button id="tou-reset" type="button" style="margin-top:4px">Ontario default windows</button>
+   </section>
+   <section>
+    <h3>When charging happens in a session</h3>
+    <div class="seg" id="mode">
+     <label><input type="radio" name="mode" value="start" id="m-start"><span>Starts when plugged in<small>Power flows from plug-in until the charging time is used up.</small></span></label>
+     <label><input type="radio" name="mode" value="end" id="m-end"><span>Finishes at unplug<small>Charging time sits at the end of the session, like a departure timer.</small></span></label>
+     <label><input type="radio" name="mode" value="spread" id="m-spread"><span>Spread over the session<small>Energy shared evenly across the whole plugged-in time.</small></span></label>
+    </div>
+   </section>
+   <section>
+    <h3>Dates</h3>
+    <div class="row2">
+     <label>From<select id="from"></select></label>
+     <label>To<select id="to"></select></label>
+    </div>
+    <button id="reset" type="button" style="margin-top:14px">Clear sessions and reset settings</button>
+   </section>
+  </aside>
+ </div>
+</main>
+
+<section class="band" style="padding-top:0">
+ <div class="wrap">
+  <h2>Every session</h2>
+  <p class="sub">Select a session to see its plugged-in time against the price periods. Sort by any column.</p>
+  <div class="tools">
+   <input type="search" id="q" placeholder="Search, e.g. Feb or Sat" aria-label="Search sessions">
+   <div class="row"><span id="count" class="note" style="margin:0"></span><button id="copy" type="button">Copy as CSV</button></div>
+  </div>
+  <div class="scroll">
+   <table class="stack" id="tbl">
+    <thead><tr>
+     <th data-k="start" aria-sort="descending"><button>Plugged in</button></th>
+     <th data-k="sess"><button>Plugged</button></th>
+     <th data-k="chg"><button>Charging</button></th>
+     <th data-k="kwh" class="r"><button>kWh</button></th>
+     <th data-k="off"><button>Price mix</button></th>
+     <th data-k="cost" class="r"><button>Cost</button></th>
+     <th data-k="cpk" class="r"><button>¢/kWh</button></th>
+    </tr></thead>
+    <tbody id="tb"></tbody>
+   </table>
+  </div>
+  <footer style="margin-top:24px">Energy charge only, in CAD. Delivery, regulatory charges and HST are set by your local utility and are not included. Charging is assumed to run at a steady rate for the recorded charging time. Sessions and settings are kept in this browser only.</footer>
+ </div>
+</section>
+
+<script>
+{
+const RAW = []; /* no sessions built in: they are imported on this device and kept only in its local storage */
+/* Ontario weekday schedule, hour by hour: 0 off, 1 mid, 2 on */
+const ONW=[0,0,0,0,0,0,0,2,2,2,2,1,1,1,1,1,1,2,2,0,0,0,0,0];
+const ONS=[0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,2,2,1,1,0,0,0,0,0];
+const DEF = {r:{o:9.1,m:14.6,n:18.9},mode:'start',hol:true,wk:true,tw:ONW,ts:ONS,sm:[4,9]};
+const KEY = 'evtou-v1';
+const clone=o=>JSON.parse(JSON.stringify(o));
+let S = clone(DEF), rows = RAW, src = 'your charging log', fresh = new Set();
+try{const v=JSON.parse(localStorage.getItem(KEY)||'null');if(v){Object.assign(S,v.s||{});if(v.rows){rows=v.rows;src=v.src||'uploaded file'}}}catch(e){}
+const okTou=a=>Array.isArray(a)&&a.length===24&&a.every(x=>x===0||x===1||x===2);
+if(!okTou(S.tw))S.tw=[...ONW];if(!okTou(S.ts))S.ts=[...ONS];if(!Array.isArray(S.sm)||S.sm.length!==2)S.sm=[4,9];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({s:S,rows:rows===RAW?null:rows,src}))}catch(e){}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const PN=['Off-peak','Mid-peak','On-peak'];
+const H=3600e3, MIN=60e3;
+const money=v=>'$'+v.toFixed(2);
+const num=(v,d=0)=>v.toLocaleString('en-CA',{minimumFractionDigits:d,maximumFractionDigits:d});
+const hl=h=>(h%12||12)+(h<12?'a':'p');
+
+/* Ontario TOU holidays; a holiday on a weekend moves to the next free weekday */
+const holCache={};
+function hols(y){
+ if(holCache[y])return holCache[y];
+ const d=(m,dd)=>new Date(Date.UTC(y,m,dd));
+ const nth=(m,wd,n)=>{const f=d(m,1);return d(m,1+((wd-f.getUTCDay()+7)%7)+7*(n-1))};
+ const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451);
+ const em=Math.floor((h+l-7*m+114)/31)-1,ed=((h+l-7*m+114)%31)+1;
+ const vic=d(4,24);vic.setUTCDate(24-((vic.getUTCDay()+6)%7));
+ const list=[d(0,1),nth(1,1,3),d(em,ed-2),vic,d(6,1),nth(7,1,1),nth(8,1,1),nth(9,1,2),d(11,25),d(11,26)];
+ const set=new Set();
+ for(const x of list){const t=new Date(x);while(t.getUTCDay()%6===0||set.has(t.toISOString().slice(0,10)))t.setUTCDate(t.getUTCDate()+1);set.add(t.toISOString().slice(0,10))}
+ return holCache[y]=set;
+}
+const isSummer=mo=>{const[a,b]=S.sm;return a<=b?mo>=a&&mo<=b:mo>=a||mo<=b};
+/* 0 off, 1 mid, 2 on — times are wall-clock values stored as UTC */
+function period(t){
+ const x=new Date(t),w=x.getUTCDay(),h=x.getUTCHours();
+ if(S.wk&&(w===0||w===6))return 0;
+ if(S.hol&&hols(x.getUTCFullYear()).has(x.toISOString().slice(0,10)))return 0;
+ return (isSummer(x.getUTCMonth())?S.ts:S.tw)[h];
+}
+
+/* parsing the log's text */
+function dur(s){
+ s=String(s).trim();
+ const c=s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}(?:\.\d+)?))?$/);
+ if(c)return c[1]*H+c[2]*MIN+(+c[3]||0)*1e3;
+ let t=0;for(const[,n,u]of s.matchAll(/(\d+(?:\.\d+)?)\s*([hms])/gi))t+=n*{h:H,m:MIN,s:1e3}[u.toLowerCase()];return t}
+const hr12=(h,ap)=>ap?(+h%12)+(ap.toUpperCase()==='PM'?12:0):+h;
+function stamp(s,now){
+ s=String(s).trim();
+ let m;
+ /* ISO with a zone: convert to this device's wall clock */
+ if(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)){const d=new Date(s);if(!isNaN(d))return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(),d.getHours(),d.getMinutes())}
+ if(m=s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})[ T,]+(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*([AP]M)?/i))return Date.UTC(+m[1],m[2]-1,+m[3],hr12(m[4],m[6]),+m[5]);
+ if(m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4}),?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)?/i)){let a=+m[1],b=+m[2],y=+m[3];if(y<100)y+=2000;if(a>12)[a,b]=[b,a];return Date.UTC(y,a-1,b,hr12(m[4],m[6]),+m[5])}
+ m=s.match(/(?:(\w{3})\w*\.?,?\s+)?(\w{3})\w*\.?\s+(\d{1,2}),?\s*(?:(\d{4}),?\s*)?(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]\.?M\.?)?/i);
+ if(!m)return null;
+ const mo=MON.findIndex(x=>x.toLowerCase()===m[2].toLowerCase()),day=+m[3];
+ if(mo<0)return null;
+ const hr=hr12(m[5],m[7]&&m[7].replace(/\./g,''));
+ const wd=m[1]?DOW.findIndex(x=>x.toLowerCase()===m[1].toLowerCase()):-1;
+ let y=m[4]?+m[4]:null;
+ if(!y){for(let c=now.getFullYear()+1;c>now.getFullYear()-8;c--){const t=Date.UTC(c,mo,day,hr,+m[6]);if(t>now.getTime()+864e5)continue;if(wd<0||new Date(t).getUTCDay()===wd){y=c;break}}}
+ return y?Date.UTC(y,mo,day,hr,+m[6]):null;
+}
+function nowWall(){const n=new Date();n.setTime(Date.UTC(n.getFullYear(),n.getMonth(),n.getDate(),n.getHours(),n.getMinutes()));return {getFullYear:()=>n.getUTCFullYear(),getTime:()=>n.getTime()}}
+function build(raw){
+ const now=nowWall(),out=[];
+ raw.forEach((r,i)=>{
+  const start=stamp(r[0],now);let end=stamp(r[1],now);
+  const kwh=parseFloat(String(r[5]).replace(/,/g,''))||0;
+  if(start==null)return;
+  if(end==null||end<start)end=start+dur(r[2]);
+  const sess=Math.max(end-start,0);let chg=dur(r[3]);if(!chg)chg=sess;chg=Math.min(chg,sess||chg);
+  out.push({id:i,start,end,sess,chg,kwh,app:parseFloat(String(r[4]).replace(/[^\d.\-]/g,''))||0});
+ });
+ return out.sort((a,b)=>a.start-b.start);
+}
+const skey=s=>s.start+'|'+s.kwh.toFixed(2);
+let SES=build(rows);
+
+/* price every session: split its energy hour by hour */
+function price(s){
+ let a,b;
+ if(S.mode==='end'){b=s.end;a=s.end-s.chg}else if(S.mode==='spread'){a=s.start;b=s.end}else{a=s.start;b=s.start+s.chg}
+ const span=b-a, e=[0,0,0], hrs=[];
+ if(span<=0){const p=period(a);e[p]=s.kwh;hrs.push([new Date(a).getUTCHours(),p,s.kwh])}
+ else for(let t=a;t<b;){const n=Math.min(b,Math.floor(t/H)*H+H),k=s.kwh*(n-t)/span,p=period(t);e[p]+=k;hrs.push([new Date(t).getUTCHours(),p,k]);t=n}
+ const R=[S.r.o,S.r.m,S.r.n];
+ s.e=e;s.hrs=hrs;s.a=a;s.b=b;s.cost=(e[0]*R[0]+e[1]*R[1]+e[2]*R[2])/100;s.cpk=s.kwh?s.cost/s.kwh*100:0;s.off=s.kwh?e[0]/s.kwh:0;
+}
+const mkey=t=>{const d=new Date(t);return d.getUTCFullYear()*12+d.getUTCMonth()};
+const mlabel=k=>MON[k%12]+' '+Math.floor(k/12);
+const fmtD=t=>{const d=new Date(t);return DOW[d.getUTCDay()]+' '+MON[d.getUTCMonth()]+' '+d.getUTCDate()+', '+d.getUTCFullYear()};
+const fmtT=t=>{const d=new Date(t);let h=d.getUTCHours(),m=d.getUTCMinutes();return (h%12||12)+':'+String(m).padStart(2,'0')+(h<12?' a.m.':' p.m.')};
+const fmtDur=ms=>{const m=Math.round(ms/MIN);return m<60?m+'m':Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'};
+const bar=(e,tot)=>tot?['o','m','n'].map((c,i)=>e[i]>0?`<i class="${c}" style="width:${(e[i]/tot*100).toFixed(2)}%"></i>`:'').join(''):'';
+
+/* settings UI */
+function months(){
+ const ks=[...new Set(SES.map(s=>mkey(s.start)))].sort((a,b)=>a-b);
+ const opt=ks.map(k=>`<option value="${k}">${mlabel(k)}</option>`).join('');
+ $('from').innerHTML=opt;$('to').innerHTML=opt;
+ if(ks.length){$('from').value=ks[0];$('to').value=ks[ks.length-1]}
+}
+const mopt=MONL.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+$('sm0').innerHTML=mopt;$('sm1').innerHTML=mopt;
+function grids(){
+ for(const[id,k]of[['g-w','tw'],['g-s','ts']])
+  $(id).innerHTML=S[k].map((p,h)=>`<button type="button" class="p${p}" data-k="${k}" data-h="${h}" aria-label="${hl(h)}m to ${hl((h+1)%24)}m, ${PN[p]}">${hl(h)}<small>${['Off','Mid','On'][p]}</small></button>`).join('');
+ const runs=a=>{const r=[];a.forEach(p=>{if(r.length&&r[r.length-1][0]===p)r[r.length-1][1]++;else r.push([p,1])});return r.map(([p,n])=>`<i class="${'omn'[p]}" style="width:${n/24*100}%"></i>`).join('')};
+ $('sw').innerHTML=runs(S.tw);$('ss').innerHTML=runs(S.ts);
+ const rng=(a,b)=>MON[a]+'–'+MON[b];
+ $('swl').textContent='Winter weekdays';$('ssl').textContent=`Summer, ${rng(S.sm[0],S.sm[1])}`;
+ $('wkl').textContent=S.wk&&S.hol?'Weekends, holidays':S.wk?'Weekends':'Holidays';
+ $('wkrow').hidden=!S.wk&&!S.hol;
+}
+function syncUI(){
+ $('r-o').value=S.r.o;$('r-m').value=S.r.m;$('r-n').value=S.r.n;
+ $('m-'+S.mode).checked=true;$('hol').checked=S.hol;$('wk').checked=S.wk;
+ $('sm0').value=S.sm[0];$('sm1').value=S.sm[1];grids();
+}
+
+let sortK='start',sortD=-1,open=null,view=[];
+function render(){
+ const f=+$('from').value,t=+$('to').value,lo=Math.min(f,t),hi=Math.max(f,t);
+ SES.forEach(price);
+ view=SES.filter(s=>{const k=mkey(s.start);return k>=lo&&k<=hi});
+ const E=[0,0,0],hrs=Array.from({length:24},()=>[0,0,0]),M={};
+ let kwh=0,cost=0,app=0;
+ for(const s of view){
+  kwh+=s.kwh;cost+=s.cost;app+=s.app;s.e.forEach((v,i)=>E[i]+=v);
+  for(const[h,p,k]of s.hrs)hrs[h][p]+=k;
+  const k=mkey(s.start);(M[k]??=({e:[0,0,0],c:0,k:0,n:0}));M[k].e=M[k].e.map((v,i)=>v+s.e[i]*[S.r.o,S.r.m,S.r.n][i]/100);M[k].c+=s.cost;M[k].k+=s.kwh;M[k].n++;
+ }
+ const R=[S.r.o,S.r.m,S.r.n], avg=kwh?cost/kwh*100:0, offp=kwh?E[0]/kwh*100:0, worst=kwh*R[2]/100, best=kwh*R[0]/100;
+ const first=view[0],last=view[view.length-1];
+ if(!SES.length){$('title').textContent='Add your charging log to get started';$('lede').innerHTML='Choose a CSV or Excel file under <a href="#drop">Add new sessions</a>. Your sessions and settings are saved only on this device.';$('kpis').innerHTML='';$('totsplit').innerHTML='';HR=Array.from({length:24},()=>[0,0,0]);draw();$('months').innerHTML='';table();save();return}
+ $('title').textContent=view.length?`${money(cost)} to charge ${num(kwh)} kWh, ${num(offp)}% of it off-peak`:'No sessions in this range';
+ $('lede').textContent=view.length?`${view.length} sessions from ${fmtD(first.start)} to ${fmtD(last.start)}, from ${src}, priced on time-of-use rates.`:'Pick a wider date range, or add a file of sessions.';
+ const k=[
+  ['hero',money(cost),'Energy cost on time-of-use'],
+  ['',num(kwh,1),'kWh delivered'],
+  ['',num(avg,1)+'¢','Average per kWh'],
+  ['',money(worst-cost),'Saved vs. all on-peak'],
+  ['',money(cost-best),'Left to save if all off-peak'],
+ ];
+ $('kpis').innerHTML=k.map(([c,b,s])=>`<div class="kpi ${c}"><b>${b}</b><span>${s}</span></div>`).join('');
+ $('totsplit').innerHTML=bar(E,kwh);
+ const lg=(i,n)=>`${n} ${R[i]}¢ · ${num(E[i],0)} kWh · ${money(E[i]*R[i]/100)}`;
+ $('lg-o').textContent=lg(0,'Off-peak');$('lg-m').textContent=lg(1,'Mid-peak');$('lg-n').textContent=lg(2,'On-peak');
+ HR=hrs;draw();
+ const mk=Object.keys(M).map(Number).sort((a,b)=>a-b),mx=Math.max(1e-9,...mk.map(k=>M[k].c));
+ $('months').innerHTML=mk.map(k=>{const m=M[k];return `<div class="mo"><span>${mlabel(k)}</span><div class="split" style="width:${(m.c/mx*100).toFixed(1)}%">${bar(m.e,m.c)}</div><b>${money(m.c)}<em>${num(m.k,0)} kWh</em></b></div>`}).join('')||'<p class="note">No months in range.</p>';
+ table();save();
+}
+
+/* hour-of-day chart */
+let HR=[];
+const svg=$('hours');
+function draw(){
+ const W=svg.clientWidth||600,Hh=260,pl=36,pb=24,pt=10,cw=(W-pl)/24;
+ const mx=Math.max(1,...HR.map(h=>h[0]+h[1]+h[2]));
+ const step=[1,2,5,10,20,25,50,100,200,250,500,1000,2000,5000].find(s=>mx/s<=5)||Math.ceil(mx/5);
+ const y=v=>Hh-pb-(v/(Math.ceil(mx/step)*step))*(Hh-pb-pt);
+ let g='';
+ for(let v=0;v<=Math.ceil(mx/step)*step;v+=step)g+=`<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+ HR.forEach((h,i)=>{let base=0;const x=pl+i*cw+1.5,w=Math.max(1,cw-3);
+  ['--off','--mid','--on'].forEach((c,p)=>{if(h[p]<=0)return;const y0=y(base),y1=y(base+h[p]);g+=`<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0,y0-y1)}" fill="var(${c})"><title>${i}:00–${i+1}:00 · ${['Off','Mid','On'][p]}-peak ${h[p].toFixed(1)} kWh</title></rect>`;base+=h[p]});
+  if(i%3===0)g+=`<text x="${pl+i*cw+cw/2}" y="${Hh-6}" text-anchor="middle" font-size="12" fill="var(--mute)">${i===0?'12a':i<12?i+'a':i===12?'12p':(i-12)+'p'}</text>`;
+ });
+ g+=`<text x="${W-2}" y="${pt+12}" text-anchor="end" font-size="12" fill="var(--mute)">kWh</text>`;
+ svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.innerHTML=g;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+/* sessions table */
+function table(){
+ const q=$('q').value.trim().toLowerCase();
+ const list=view.filter(s=>!q||(fmtD(s.start)+' '+fmtT(s.start)).toLowerCase().includes(q)).sort((a,b)=>(a[sortK]-b[sortK])*sortD);
+ $('count').textContent=`${list.length} of ${view.length} sessions`;
+ $('tb').innerHTML=list.map(s=>{
+  const row=`<tr class="s" tabindex="0" data-id="${s.id}" aria-expanded="${open===s.id}"><td><b>${fmtD(s.start).replace(/, \d{4}$/,'')}</b>${fresh.has(skey(s))?'<span class="new">New</span>':''}<br><span class="note">${fmtT(s.start)}</span></td><td>${fmtDur(s.sess)}</td><td>${fmtDur(s.chg)}</td><td class="r">${num(s.kwh,1)}</td><td><div class="split">${bar(s.e,s.kwh)}</div></td><td class="r"><b>${money(s.cost)}</b></td><td class="r">${num(s.cpk,1)}</td></tr>`;
+  return row+(open===s.id?detail(s):'');
+ }).join('');
+}
+function detail(s){
+ const a=s.start,b=Math.max(s.end,s.start+MIN),span=b-a,seg=[];
+ for(let t=a;t<b;){const n=Math.min(b,Math.floor(t/H)*H+H),p=period(t);if(seg.length&&seg[seg.length-1][0]===p)seg[seg.length-1][1]+=n-t;else seg.push([p,n-t]);t=n}
+ const cl=['o','m','n'];
+ const L=((s.a-a)/span*100),Wd=((s.b-s.a)/span*100);
+ const R=[S.r.o,S.r.m,S.r.n];
+ return `<tr class="det"><td colspan="7"><div><b>${fmtD(s.start)}</b>, ${fmtT(s.start)} to ${fmtD(s.end)===fmtD(s.start)?'':fmtD(s.end)+', '}${fmtT(s.end)}</div>
+ <div class="tl"><div class="split">${seg.map(([p,d])=>`<i class="${cl[p]}" style="width:${d/span*100}%"></i>`).join('')}</div><div class="ch" style="left:${L}%;width:${Math.max(Wd,.8)}%" title="Charging"></div></div>
+ <div class="tlx"><span>Plugged in ${fmtT(a)}</span><span>Unplugged ${fmtT(s.end)}</span></div>
+ <p class="note">Outlined: assumed charging window. ${['Off','Mid','On'].map((n,i)=>s.e[i]>0.005?`${n}-peak ${num(s.e[i],2)} kWh × ${R[i]}¢ = ${money(s.e[i]*R[i]/100)}`:'').filter(Boolean).join(' · ')||'No energy recorded.'}${s.app?` · Charger app recorded ${money(s.app)}.`:''}</p></td></tr>`;
+}
+
+/* events */
+['r-o','r-m','r-n'].forEach(id=>$(id).addEventListener('input',e=>{const v=parseFloat(e.target.value);if(v>=0){S.r[id.slice(2)]=v;render()}}));
+$('mode').addEventListener('change',e=>{S.mode=e.target.value;render()});
+$('hol').addEventListener('change',e=>{S.hol=e.target.checked;grids();render()});
+$('wk').addEventListener('change',e=>{S.wk=e.target.checked;grids();render()});
+$('sm0').addEventListener('change',e=>{S.sm[0]=+e.target.value;grids();render()});
+$('sm1').addEventListener('change',e=>{S.sm[1]=+e.target.value;grids();render()});
+for(const id of['g-w','g-s'])$(id).addEventListener('click',e=>{
+ const b=e.target.closest('button[data-h]');if(!b)return;
+ const k=b.dataset.k,h=+b.dataset.h;S[k][h]=(S[k][h]+1)%3;grids();render();
+ $(id).querySelector(`[data-h="${h}"]`)?.focus();
+});
+$('tou-reset').addEventListener('click',()=>{S.tw=[...ONW];S.ts=[...ONS];S.sm=[4,9];S.wk=true;S.hol=true;syncUI();render()});
+$('from').addEventListener('change',render);$('to').addEventListener('change',render);
+$('q').addEventListener('input',table);
+document.querySelectorAll('th button').forEach(btn=>btn.addEventListener('click',()=>{
+ const th=btn.parentElement,k=th.dataset.k;
+ sortD=sortK===k?-sortD:-1;sortK=k;
+ document.querySelectorAll('th').forEach(x=>x.removeAttribute('aria-sort'));th.setAttribute('aria-sort',sortD>0?'ascending':'descending');table();
+}));
+const toggle=tr=>{const id=+tr.dataset.id;open=open===id?null:id;table();const n=document.querySelector(`tr.s[data-id="${id}"]`);n&&n.focus()};
+$('tb').addEventListener('click',e=>{const tr=e.target.closest('tr.s');tr&&toggle(tr)});
+$('tb').addEventListener('keydown',e=>{const tr=e.target.closest('tr.s');if(tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(tr)}});
+
+/* reading a file of sessions */
+function csv(text){
+ const first=text.split(/\r?\n/,1)[0],dl=[',',';','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+ const out=[];let row=[],f='',q=false;
+ for(let i=0;i<text.length;i++){const c=text[i];
+  if(q){if(c==='"'){if(text[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===dl){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(f);out.push(row);row=[];f=''}else f+=c}
+ if(f||row.length){row.push(f);out.push(row)}
+ return out.filter(r=>r.some(x=>x.trim()));
+}
+let xlsxP=null;
+const loadXLSX=()=>xlsxP??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=()=>ok(window.XLSX);s.onerror=()=>{xlsxP=null;no(new Error('The spreadsheet reader could not load. Save the sheet as CSV and try that.'))};document.head.appendChild(s)});
+const p2=n=>String(n).padStart(2,'0');
+function cell(v){
+ if(v instanceof Date){
+  if(v.getFullYear()<1901){const ms=Math.round((v-new Date(1899,11,30))/1e3)*1e3;return `${Math.floor(ms/H)}h ${Math.floor(ms%H/MIN)}m ${Math.round(ms%MIN/1e3)}s`}
+  return `${v.getFullYear()}-${p2(v.getMonth()+1)}-${p2(v.getDate())} ${p2(v.getHours())}:${p2(v.getMinutes())}`;
+ }
+ return v==null?'':String(v);
+}
+async function sheet(fl){
+ if(/\.(xlsx|xlsm|xls|ods)$/i.test(fl.name)){
+  const X=await loadXLSX();const wb=X.read(await fl.arrayBuffer(),{cellDates:true});
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  return X.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}).map(r=>r.map(cell)).filter(r=>r.some(x=>x.trim()));
+ }
+ return csv((await fl.text()).replace(/^﻿/,''));
+}
+function columns(t){
+ const hi=t.findIndex(r=>r.some(x=>/start|plug|begin|connect/i.test(x))&&r.some(x=>/energy|kwh|kw⋅h|kw·h/i.test(x)));
+ if(hi<0)throw new Error('Could not find a start time column and an energy (kWh) column in the first sheet.');
+ const hd=t[hi].map(x=>x.toLowerCase().trim()),used=new Set();
+ const col=(...w)=>{for(const x of w){const i=hd.findIndex((h,j)=>!used.has(j)&&h.includes(x));if(i>=0){used.add(i);return i}}return -1};
+ const e=col('total energy','energy','kwh','kw⋅h','kw·h');
+ const st=col('start','plugged in','plug in','plug-in','connected','begin');
+ const en=col('stop','end','unplug','disconnect','finish');
+ const ch=col('charging dur','charging time','charge time','charging','charge dur');
+ const se=col('session','plugged','connected time','duration');
+ const co=col('cost','price','amount','fee');
+ return {hi,ix:[st,en,se,ch,co,e]};
+}
+async function load(fl){
+ if(!fl)return;
+ $('msg').textContent=`Reading ${fl.name}…`;
+ try{
+  const t=await sheet(fl),{hi,ix}=columns(t);
+  const nr=t.slice(hi+1).map(r=>ix.map(j=>j<0?'':String(r[j]??'').trim())).filter(r=>r[0]);
+  const nb=build(nr);if(!nb.length)throw new Error('No sessions could be read from that file. Check the start time column has dates and times.');
+  const skipped=nr.length-nb.length,replace=$('im-rep').checked;
+  let add=nr,dupe=0;
+  if(!replace){
+   const have=new Set(SES.map(skey)),seen=new Set(),keep=new Set();
+   for(const s of nb){const k=skey(s);if(have.has(k)||seen.has(k)){dupe++;continue}seen.add(k);keep.add(s.id)}
+   add=nr.filter((_,i)=>keep.has(i));
+   rows=rows.concat(add);src=!SES.length?fl.name:src===fl.name||src.endsWith(' and '+fl.name)?src:`${src} and ${fl.name}`;
+  }else{rows=nr;src=fl.name}
+  SES=build(rows);fresh=new Set(build(add).map(skey));open=null;months();render();
+  const n=add.length;
+  $('msg').textContent=(replace?`Loaded ${n} sessions from ${fl.name}.`:n?`Added ${n} new session${n===1?'':'s'} from ${fl.name}. ${n===1?'It is':'They are'} marked New in the table.`:`No new sessions in ${fl.name}.`)+(dupe?` ${dupe} already in the list ${dupe===1?'was':'were'} skipped.`:'')+(skipped?` ${skipped} row${skipped===1?'':'s'} without a readable start time ${skipped===1?'was':'were'} left out.`:'');
+ }catch(err){$('msg').textContent=err.message||'That file could not be read.'}
+ $('file').value='';
+}
+$('file').addEventListener('change',e=>load(e.target.files[0]));
+const dz=$('dropzone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');load(e.dataTransfer.files[0])});
+$('reset').addEventListener('click',()=>{if(SES.length&&!confirm('Remove all sessions from this device and reset the settings?'))return;S=clone(DEF);rows=RAW;src='your charging log';fresh=new Set();SES=build(rows);open=null;$('file').value='';syncUI();months();render();$('msg').textContent='Sessions cleared and settings reset on this device.'});
+$('copy').addEventListener('click',async()=>{
+ const lines=[['Plugged in','Unplugged','Charging','kWh','Off-peak kWh','Mid-peak kWh','On-peak kWh','Cost CAD','Cents per kWh'].join(',')];
+ for(const s of view)lines.push([`"${fmtD(s.start)} ${fmtT(s.start)}"`,`"${fmtD(s.end)} ${fmtT(s.end)}"`,fmtDur(s.chg),s.kwh.toFixed(2),...s.e.map(v=>v.toFixed(2)),s.cost.toFixed(2),s.cpk.toFixed(1)].join(','));
+ try{await navigator.clipboard.writeText(lines.join('\n'));$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}
+ setTimeout(()=>$('copy').textContent='Copy as CSV',1800);
+});
+
+syncUI();months();render();
+}
+</script>
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');</script>
+</body>
+</html>
