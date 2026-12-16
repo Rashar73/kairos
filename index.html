@@ -82,7 +82,7 @@ kbd{font:600 13px/1 var(--sans);color:var(--faint);border:1px solid var(--line2)
 .tv-ready #tvTape{display:block}
 #tvTape,#tvCompare,#tvTech,.tradingview-widget-container,.tradingview-widget-container iframe{color-scheme:normal}
 #tvTape iframe{background:transparent}
-#setDlg [hidden]{display:none!important}html.snapview #tvTape{display:none!important}html.snapview.tv-ready .tape{display:flex}
+#setDlg [hidden],#keyForm [hidden]{display:none!important}.keyform label{display:block;margin:12px 0 8px;font-size:14.5px;font-weight:600}.keyform label:first-of-type{margin-top:0}.pinbox{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}#pinSetMsg:empty,#pinMsg:empty,#kfMsg:empty{min-height:0;margin:0}#passBox{margin-bottom:8px}.lockline{display:flex;gap:10px;align-items:flex-start;margin:4px 0 12px;font-size:15px}.lockline svg{flex:none;margin-top:3px;color:var(--acc)}html.snapview #tvTape{display:none!important}html.snapview.tv-ready .tape{display:flex}
 .tapewrap{background:linear-gradient(180deg,#05050d,#020205)!important;box-shadow:0 10px 30px -18px rgba(79,139,255,.55),inset 0 1px 0 rgba(46,230,214,.08)}
 .tapewrap::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;pointer-events:none;z-index:2;background:linear-gradient(90deg,transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent);background-size:200% 100%;box-shadow:0 0 10px rgba(124,92,255,.5);animation:sheen 12s linear infinite reverse}
 .tapewrap::after{z-index:2}
@@ -550,7 +550,7 @@ dl.facts dd{margin:0}
 .hlegend .sw.dash{width:18px}
 /* new listings */
 .ngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.nsub{font-size:17px;margin:30px 0 14px}
+.nsub{font-size:17px;margin:30px 0 14px}.nfilter{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 22px}.nfilter>span{font-size:14.5px;font-weight:600;color:var(--muted)}.ncap{margin:-4px 0 18px;font-size:14.5px;color:var(--muted);line-height:1.5}.ncap b{color:var(--ink);font-weight:600}.nempty b{color:var(--ink);font-weight:600}.nprice{font-size:15px;color:var(--muted)}.nprice b{color:var(--ink);font-weight:600}
 .shead+.nsub{margin-top:0}
 .ncard{display:flex;flex-direction:column;gap:10px}
 .nhead{display:flex;align-items:center;gap:12px;min-width:0}
@@ -674,8 +674,11 @@ dl.facts dd{margin:0}
    <h3>Get your free Finnhub key</h3>
    <ol><li>Open <a href="https://finnhub.io/" target="_blank" rel="noopener">finnhub.io</a> and tap <b>Get free API key</b>.</li><li>Sign up with your email or Google. No card is needed.</li><li>Your dashboard shows your <b>API key</b>. Copy it, paste it below and tap <b>Connect</b>.</li></ol>
    <label for="fhKey2">Finnhub API key</label>
-   <div class="amt"><input id="fhKey2" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your free key"><button class="btn pri" type="submit">Connect</button></div>
-   <span class="hint">The key stays on this device and is only sent to finnhub.io. Add it once on each device.</span>
+   <div class="amt"><input id="fhKey2" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your free key"></div>
+   <label for="kfPin" id="kfPinLbl">Choose a passcode (4 to 8 digits)</label>
+   <div class="amt"><input id="kfPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="Passcode"><button class="btn pri" type="submit">Connect</button></div>
+   <p class="status" id="kfMsg" role="status"></p>
+   <span class="hint" id="kfHint">The passcode locks the key: you will need it to change or remove the key. The key stays on this device and is only sent to finnhub.io. Add it once on each device.</span>
   </form>
  </div>
  <div class="wrap hero-grid">
@@ -746,9 +749,11 @@ dl.facts dd{margin:0}
 <section id="listings" class="sec nsec" data-page="today" aria-labelledby="h-new">
  <div class="wrap">
   <div class="shead"><div><h2 id="h-new">New and upcoming AI listings</h2><p>New AI stocks on the Nasdaq show up here first. Each one moves into the year-so-far chart at the top of this page on the first trading day of the next year, when its price change can be counted from January 1 like the others.</p></div><p class="asof" id="newAsof"></p></div>
+  <div class="nfilter"><span id="capLbl">Share price</span><div class="seg" data-bind="ipoCap" role="group" aria-labelledby="capLbl"><button type="button" data-v="all" aria-pressed="true">All</button><button type="button" data-v="100" aria-pressed="false">$100 or less</button></div></div>
+  <p class="ncap" id="capNote" hidden>A lower share price doesn’t make a stock cheaper or safer: what matters is the company’s total value and growth. Wealthsimple also lets you buy part of a share, so a $500 stock is within reach for $10.</p>
   <h3 class="nsub" id="newH">Listed this year</h3>
   <div class="ngrid" id="newGrid"></div>
-  <h3 class="nsub">Coming up</h3>
+  <h3 class="nsub" id="upH">Coming up</h3>
   <div class="ngrid" id="upGrid"></div>
   <p class="note" id="newNote"></p>
  </div>
@@ -967,12 +972,22 @@ dl.facts dd{margin:0}
  <div class="m-in">
   <div class="m-top"><h3 id="setTitle">Live data</h3><button class="x" type="button" data-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
   <p class="muted small">The ticker and charts load live from TradingView whenever Kairos runs as an app or on a normal website. Add a free Finnhub key and Kairos also refreshes prices every minute, recalculates the top picks every trading day and checks the Nasdaq IPO calendar for new AI listings. Inside the Claude preview, outside data is blocked, so you see the dated snapshot.</p>
-  <p class="status good" id="keyLock" hidden>Your Finnhub key is connected and locked on this device.</p>
-  <div class="field" id="keyField" style="margin-top:18px"><label for="fhKey">Finnhub API key</label>
-   <div class="amt"><input id="fhKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your free key"><button class="btn pri" id="fhConnect" type="button">Connect</button></div>
+  <p class="muted small" id="keyNone" style="margin-top:16px" hidden>No key yet. <button type="button" class="btn ghost" data-settings>Add your free key on Today</button></p>
+  <div id="pinGate" style="margin-top:16px" hidden>
+   <p class="lockline"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Your Finnhub key is locked. Enter your passcode to change or remove it.</span></p>
+   <form class="amt" id="pinForm"><input id="pinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="Passcode" aria-label="Passcode"><button class="btn pri" type="submit">Unlock</button></form>
+   <p class="status" id="pinMsg" role="status"></p>
+   <span class="hint">Forgot it? The only reset is to clear Kairos’s website data on this device, which also removes the key.</span>
+  </div>
+  <p class="lockline" id="pinOpen" style="margin-top:16px" hidden><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.2-1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Unlocked. It locks again when you close this window.</span></p>
+  <div class="field" id="keyField" style="margin-top:12px"><label for="fhKey">Replace the Finnhub key</label>
+   <div class="amt"><input id="fhKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a new key"><button class="btn pri" id="fhConnect" type="button">Save key</button></div>
    <span class="hint">Free at <a href="https://finnhub.io/" target="_blank" rel="noopener">finnhub.io</a>. The key stays in this browser and is only sent to finnhub.io.</span></div>
   <p class="status" id="fhStatus" role="status"></p>
-  <button class="btn ghost" id="fhOff" type="button">Disconnect and use the snapshot</button>
+  <button class="btn ghost" id="fhOff" type="button">Remove key and use the snapshot</button>
+  <div class="field pinbox" id="passBox" hidden><label for="pinNew" id="passBoxLbl">New passcode (4 to 8 digits)</label>
+   <form class="amt" id="pinSetForm"><input id="pinNew" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" placeholder="Passcode"><button class="btn" id="pinSave" type="submit">Change passcode</button></form>
+   <p class="status" id="pinSetMsg" role="status"></p></div>
   <label class="check" style="margin-top:14px"><input id="tvOn" type="checkbox" checked>Load TradingView ticker and charts</label>
   <div class="field" style="margin:14px 0 0"><label for="fxIn">One US dollar in Canadian dollars</label><input id="fxIn" type="number" inputmode="decimal" min="1" max="2" step="0.01" value="1.41"><span class="hint">Used to convert plan amounts. About 1.41 in mid-December.</span></div>
  </div>
@@ -1158,7 +1173,7 @@ const INFO_ICON='<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="tr
 const tri=v=>v>=0?'<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5l4 7H1z" fill="currentColor"/></svg>':'<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 8.5l-4-7h8z" fill="currentColor"/></svg>';
 
 /* ---------- state ---------- */
-const state=Object.assign({profile:'balanced',horizon:'mid',pins:[],seg:'all',sort:'score'},store.get('state',{}));
+const state=Object.assign({profile:'balanced',horizon:'mid',pins:[],seg:'all',sort:'score',ipoCap:'all'},store.get('state',{}));
 if(!PROFILES[state.profile])state.profile='balanced';
 if(!HORIZONS[state.horizon])state.horizon='mid';
 if(!['all','Chips','Cloud & platforms','Software & infra'].includes(state.seg))state.seg='all';
@@ -1173,7 +1188,7 @@ const fund=Object.assign({day:'',off:'',d:{}},store.get('fund',{}));if(!fund.d||
 const ipos=Object.assign({day:'',off:'',at:0,list:[]},store.get('ipos',{}));if(!Array.isArray(ipos.list))ipos.list=[];
 let pickLog=store.get('picklog',{});if(!pickLog||typeof pickLog!=='object'||Array.isArray(pickLog))pickLog={};
 let yb=store.get('yb',{});if(!yb||typeof yb!=='object'||Array.isArray(yb))yb={};
-const saveState=()=>store.set('state',{profile:state.profile,horizon:state.horizon,pins:state.pins,seg:state.seg,sort:state.sort});
+const saveState=()=>store.set('state',{profile:state.profile,horizon:state.horizon,pins:state.pins,seg:state.seg,sort:state.sort,ipoCap:state.ipoCap});
 const savePlan=()=>store.set('plan',planIn);
 const saveGoal=()=>store.set('goal',goalIn);
 
@@ -1590,12 +1605,24 @@ function renderData(){const st=$('#dStat'),ac=$('#dActs'),f=$('#keyForm');if(!st
  let h='',c='',a='',form=false;
  if(viewSnap){h=`Showing the research snapshot from <b>${SNAP_LBL}</b>. Prices, picks and listings are as they were then.`;a=settings.key?'':'<button type="button" class="btn" data-settings>Add free key</button>'}
  else if(!settings.key){h='Live prices, daily picks and the daily IPO check need a free Finnhub key. Until then you see the snapshot from <b>'+SNAP_LBL+'</b>.';form=true}
- else if(liveOn&&liveAt){h=`<b>Live</b> · prices updated ${fmtET(liveAt)} ET, refreshed every minute. Picks are recalculated every trading day.`;c='good'}
- else{h=esc(fhMsg||'Connecting to Finnhub…');c=fhCls==='bad'?'bad':'';form=/rejected/.test(fhMsg)}
- st.innerHTML=h;st.className='dstat '+c;ac.innerHTML=a;f.hidden=!form}
-function showDataBar(){if(curPage!=='today')go('today');else scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ else if(liveOn&&liveAt){h=`<b>Live</b> · prices updated ${fmtET(liveAt)} ET, refreshed every minute. Picks are recalculated every trading day.`;c='good';a=keyBtn()}
+ else{h=esc(fhMsg||'Connecting to Finnhub…');c=fhCls==='bad'?'bad':'';form=/rejected/.test(fhMsg);a=keyBtn()}
+ st.innerHTML=h;st.className='dstat '+c;ac.innerHTML=a;if(form&&f.hidden){const hp=!!settings.pin;$('#kfPinLbl').textContent=hp?'Your passcode':'Choose a passcode (4 to 8 digits)';$('#kfHint').textContent=hp?'Enter your passcode to replace the key Finnhub rejected.':'The passcode locks the key: you will need it to change or remove the key. The key stays on this device and is only sent to finnhub.io. Add it once on each device.';$('#kfMsg').textContent=''}f.hidden=!form}
+const LOCK_I=`<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+function keyBtn(){return settings.pin?`<button type="button" class="btn ghost" data-more>${LOCK_I}Key settings</button>`:`<button type="button" class="btn" data-more>${LOCK_I}Set a passcode</button>`}
+function showDataBar(){$$('dialog[open]').forEach(d=>d.close());if(curPage!=='today')go('today');else scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  setTimeout(()=>{const f=$('#keyForm'),el=f.hidden?$('#dataBar'):f;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');if(!f.hidden)$('#fhKey2').focus({preventScroll:true})},80)}
-function openSettings(){$$('dialog[open]').forEach(d=>d.close());const lk=!!settings.key&&!/rejected/.test(fhMsg);$('#keyLock').hidden=!lk;$('#keyField').hidden=lk;$('#fhStatus').hidden=lk;$('#fhOff').hidden=!!settings.key;$('#fhKey').value='';$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;if(!$('#fhStatus').textContent)setFh(settings.key?'Key saved in this browser.':'Not connected: showing the snapshot from '+SNAP_LBL+'.','');$('#setDlg').showModal()}
+function openSettings(){$$('dialog[open]').forEach(d=>d.close());unlocked=false;['#pinIn','#pinNew','#fhKey'].forEach(x=>$(x).value='');$('#pinMsg').textContent='';$('#pinSetMsg').textContent='';renderLock();$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;$('#setDlg').showModal();if(!$('#pinGate').hidden)$('#pinIn').focus()}
+let unlocked=false;
+function renderLock(){const k=!!settings.key,p=!!settings.pin,u=k&&unlocked;$('#keyNone').hidden=k;$('#pinGate').hidden=!(k&&p&&!u);$('#pinOpen').hidden=!(u&&p);$('#keyField').hidden=!u;$('#fhStatus').hidden=!u;$('#fhOff').hidden=!u;$('#passBox').hidden=!(k&&(!p||u));$('#passBoxLbl').textContent=p?'New passcode (4 to 8 digits)':'Protect your key: choose a passcode (4 to 8 digits)';$('#pinSave').textContent=p?'Change passcode':'Set passcode'}
+/* passcode: only a salted PBKDF2 hash is stored, never the digits */
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinHash(pin,salt){if(window.crypto&&crypto.subtle){const e=new TextEncoder(),k=await crypto.subtle.importKey('raw',e.encode(pin),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(salt),iterations:150000,hash:'SHA-256'},k,256))}let h=2166136261;const t=salt+pin;for(let r=0;r<20000;r++)for(let i=0;i<t.length;i++){h^=t.charCodeAt(i)+r;h=Math.imul(h,16777619)>>>0}return 'f'+h.toString(16)}
+async function makePin(pin){const salt=hex(crypto.getRandomValues(new Uint8Array(16)));return{s:salt,h:await pinHash(pin,salt)}}
+const pinOk=p=>/^\d{4,8}$/.test(p||'');
+async function checkPin(pin,say){const f=store.get('pinFail',{n:0,u:0}),now=Date.now();if(f.u>now){say(`Too many wrong tries. Try again in ${Math.ceil((f.u-now)/1000)} seconds.`);return false}
+ if(settings.pin&&pinOk(pin)&&await pinHash(pin,settings.pin.s)===settings.pin.h){store.set('pinFail',{n:0,u:0});return true}
+ f.n++;if(f.n>=5)f.u=now+Math.min(900,30*2**(f.n-5))*1000;store.set('pinFail',f);say(f.u>now?`Wrong passcode. Locked for ${Math.ceil((f.u-now)/1000)} seconds.`:`Wrong passcode. ${5-f.n} ${5-f.n===1?'try':'tries'} left before a pause.`);return false}
 
 /* ---------- market clock (New York) ---------- */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -1621,7 +1648,7 @@ function newCard(s){const si=sinceIpo(s),Y=dataY();
  <div class="npx"><span class="bigp num">${pxTxt(s)}</span>${si!=null?`<span class="chg num ${cls(si)}">${pct(si*100)} since IPO</span>`:''}</div>
  <p class="nnote">${esc(pxWhen(s))} · joins the ${Y+1} chart on ${fmtD(firstTradingDay(Y+1))}${s.ns?' · not scored':''}</p>
  <div class="pact"><button type="button" class="btn" data-open="${s.t}">Details</button><a class="btn pri" href="${wsUrl(s)}" target="_blank" rel="noopener">Buy on Wealthsimple <span aria-hidden="true">↗</span></a></div></article>`}
-function upCard(u){return `<article class="card ncard up"><div class="nhead"><span class="logo txt" aria-hidden="true">${esc(u.mt)}</span><div><h4>${esc(u.n)}</h4><span>${esc(u.what)}</span></div></div><ul class="nfacts">${u.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><p class="nsrc">${u.src.map(([l,x])=>`<a href="${esc(x)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}</p></article>`}
+function upCard(u){return `<article class="card ncard up"><div class="nhead"><span class="logo txt" aria-hidden="true">${esc(u.mt)}</span><div><h4>${esc(u.n)}</h4><span>${esc(u.what)}</span></div></div><p class="nprice">IPO price: <b>not set yet</b></p><ul class="nfacts">${u.facts.map(f=>`<li>${esc(f)}</li>`).join('')}</ul><p class="nsrc">${u.src.map(([l,x])=>`<a href="${esc(x)}" target="_blank" rel="noopener">${esc(l)}</a>`).join('')}</p></article>`}
 function autoCard(a){const today=nyNow().key,tr=a.status==='priced'&&a.date&&a.date<=today,L=live[a.sym],ch=L&&a.ipoPx?L.c/a.ipoPx-1:null,mt=String(a.sym||a.n||'').replace(/[^A-Za-z]/g,'').slice(0,2).toUpperCase();
  return `<article class="card ncard${tr?'':' up'}"><div class="nhead"><span class="logo txt" aria-hidden="true">${esc(mt)}</span><div><h4>${esc(a.n)}</h4><span>${a.sym?esc(a.sym)+' · ':''}Nasdaq · found on the IPO calendar</span></div></div>
  <ul class="nfacts"><li>${tr?`Listed ${esc(fmtDY(a.date))}`:a.date?`Expected ${esc(fmtDY(a.date))}`:'Date not set yet'}</li><li>${a.pxTxt?`${tr?'IPO price':'Price range'} $${esc(a.pxTxt)}`:'Price not set yet'}</li>${a.shares?`<li>${esc(fmt(a.shares/1e6,1))}M shares offered</li>`:''}</ul>
@@ -1636,8 +1663,14 @@ function renderListings(){
  const mine=STOCKS.filter(s=>s.ipoDate&&!listedBefore(s,Y)).sort((a,b)=>a.ipoDate<b.ipoDate?1:-1);
  const isOn=a=>a.status==='priced'&&a.date&&a.date<=today;
  const autoL=liveOn?ipos.list.filter(a=>isOn(a)&&+a.date.slice(0,4)===Y):[],autoU=liveOn?ipos.list.filter(a=>!isOn(a)&&(!a.date||a.date>=today)):[];
- g.innerHTML=mine.map(newCard).join('')+autoL.map(autoCard).join('')||`<p class="nempty">No new AI listings on the Nasdaq yet in ${Y}.</p>`;
- $('#upGrid').innerHTML=UPCOMING.map(upCard).join('')+autoU.map(autoCard).join('');
+ const cap=state.ipoCap==='100',CAP=100,ok=v=>v!=null&&isFinite(v)&&v<=CAP;
+ const pxA=a=>live[a.sym]?live[a.sym].c:a.ipoPx,topA=a=>{const m=String(a.pxTxt||'').match(/\d+(\.\d+)?/g);return m?Math.max(...m.map(Number)):a.ipoPx??null};
+ const mineF=cap?mine.filter(s=>ok(price(s))):mine,autoLF=cap?autoL.filter(a=>ok(pxA(a))):autoL,autoUF=cap?autoU.filter(a=>ok(topA(a))):autoU;
+ $('#capNote').hidden=!cap;$('#newH').textContent+=cap?' · $100 or less':'';$('#upH').textContent=cap?'Coming up · price range $100 or less':'Coming up';
+ const over=cap?[...mine.filter(s=>!ok(price(s))).map(s=>`${esc(s.n)} ${pxTxt(s)}`),...autoL.filter(a=>!ok(pxA(a))&&pxA(a)!=null).map(a=>`${esc(a.n)} ${usd(pxA(a))}`)]:[];
+ g.innerHTML=mineF.map(newCard).join('')+autoLF.map(autoCard).join('')||(cap&&(mine.length||autoL.length)?`<p class="nempty">No AI stock listed in ${Y} trades at $100 or less right now.${over.length?` Above $100: <b>${over.join('</b>, <b>')}</b>.`:''}</p>`:`<p class="nempty">No new AI listings on the Nasdaq yet in ${Y}.</p>`);
+ const unp=[...UPCOMING.map(u=>u.n),...autoU.filter(a=>topA(a)==null).map(a=>a.n)];
+ $('#upGrid').innerHTML=cap?(autoUF.map(autoCard).join('')||`<p class="nempty">No upcoming AI IPO has a price range of $100 or less yet.${unp.length?` Not priced yet: <b>${unp.map(esc).join('</b>, <b>')}</b>.`:''} Companies usually set a price range one to two weeks before they list.${liveOn?' Kairos checks the Nasdaq IPO calendar every day and shows a company here as soon as its range is $100 or less.':' With a free Finnhub key, Kairos checks the Nasdaq IPO calendar every day and shows a company here as soon as its range is $100 or less.'}</p>`):UPCOMING.map(upCard).join('')+autoU.map(autoCard).join('');
  $('#newAsof').textContent=liveOn?(ipos.off===today?'IPO calendar not available on this Finnhub plan':ipos.at&&ipos.day===today?`IPO calendar checked ${fmtET(new Date(ipos.at))} ET`:'Checking the IPO calendar…'):'Research snapshot, Dec 16, 1:24 AM ET';
  $('#newNote').textContent=liveOn?'Kairos checks the Nasdaq IPO calendar once a day and adds companies whose names suggest AI. Some matches won’t be AI companies and some AI companies won’t match, so check what a company does before you buy.':'With live data on, Kairos also checks the Nasdaq IPO calendar every day and adds new AI listings here automatically.';
 }
@@ -1662,7 +1695,7 @@ document.addEventListener('click',e=>{
  if(sb){const g=sb.parentElement.dataset.bind,v=sb.dataset.v;if(!g||!v)return;
   if(g==='view'){setView(v==='snap');return}
   if(g==='profile'&&state.profile!==v){state.profile=v;const p=PROFILES[v];planIn.n=p.n;planIn.core=p.core;planIn.cap=p.cap;savePlan();syncPlanInputs()}
-  else if(g==='horizon')state.horizon=v;else if(g==='seg')state.seg=v;
+  else if(g==='horizon')state.horizon=v;else if(g==='seg')state.seg=v;else if(g==='ipoCap'){state.ipoCap=v;saveState();syncSegs();renderListings();return}
   saveState();syncSegs();renderAll();return}
  const ha=t.closest('a[href^="#"]');
  if(ha&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){const id=ha.getAttribute('href').slice(1);if(pageOf(id)){e.preventDefault();ha.closest('dialog')?.close();go(id);return}}
@@ -1701,11 +1734,16 @@ const onGoal=()=>{goalIn.start=Math.max(0,parseFloat($('#gStart').value)||0);goa
 for(const id of ['gStart','gMonthly','gRet','gGoal','gWr'])$('#'+id).addEventListener('input',onGoal);
 $('#scrQ').addEventListener('input',renderScreener);
 $('#scrSort').addEventListener('change',e=>{state.sort=e.target.value;saveState();renderScreener()});
-function connectKey(k){k=String(k||'').trim();if(!k){setFh('Paste your Finnhub key first.','bad');return false}settings.key=k;store.set('settings',settings);if(viewSnap)setView(false);else startLive();return true}
-$('#fhConnect').addEventListener('click',()=>{connectKey($('#fhKey').value)});
-$('#keyForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#fhKey2');if(connectKey(i.value)){i.value='';i.blur()}});
+async function connectKey(k,pin,trusted,say){say=say||(m=>setFh(m,'bad'));k=String(k||'').trim();if(!k){say('Paste your Finnhub key first.');return false}
+ if(!trusted){if(settings.pin){if(!await checkPin(pin,say))return false}else{if(!pinOk(pin)){say('Choose a passcode of 4 to 8 digits.');return false}settings.pin=await makePin(pin)}}
+ settings.key=k;store.set('settings',settings);if(viewSnap)setView(false);else startLive();return true}
+$('#fhConnect').addEventListener('click',async()=>{if(!unlocked)return;if(await connectKey($('#fhKey').value,'',true)){$('#fhKey').value='';renderLock()}});
+$('#keyForm').addEventListener('submit',async e=>{e.preventDefault();const i=$('#fhKey2'),pn=$('#kfPin'),m=$('#kfMsg');m.textContent='';m.className='status';if(await connectKey(i.value,pn.value,false,t=>{m.textContent=t;m.className='status bad'})){i.value='';pn.value='';i.blur();pn.blur()}});
+$('#pinForm').addEventListener('submit',async e=>{e.preventDefault();const i=$('#pinIn'),m=$('#pinMsg');m.className='status bad';if(await checkPin(i.value,t=>m.textContent=t)){unlocked=true;i.value='';m.textContent='';setFh('Key saved on this device.','good');renderLock();$('#fhKey').focus()}else{i.value='';i.focus()}});
+$('#pinSetForm').addEventListener('submit',async e=>{e.preventDefault();const i=$('#pinNew'),m=$('#pinSetMsg');if(!settings.key||(settings.pin&&!unlocked))return;if(!pinOk(i.value)){m.className='status bad';m.textContent='Use 4 to 8 digits.';return}const had=!!settings.pin;settings.pin=await makePin(i.value);store.set('settings',settings);i.value='';unlocked=true;m.className='status good';m.textContent=had?'Passcode changed.':'Passcode set. Your key is now locked.';renderLock();renderData()});
+$('#setDlg').addEventListener('close',()=>{unlocked=false;$('#pinIn').value='';$('#pinNew').value='';$('#fhKey').value=''});
 $('#fhKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#fhConnect').click()}});
-function disconnectKey(){settings.key='';store.set('settings',settings);$('#fhKey').value='';stopLive(true);setFh('Disconnected. Showing the snapshot from '+SNAP_LBL+'.','')}
+function disconnectKey(){if(settings.pin&&!unlocked)return;settings.key='';delete settings.pin;store.set('settings',settings);$('#fhKey').value='';stopLive(true);setFh('Key removed. Showing the snapshot from '+SNAP_LBL+'.','');unlocked=false;renderLock()}
 $('#fhOff').addEventListener('click',disconnectKey);
 $('#tvOn').addEventListener('change',e=>{settings.tv=e.target.checked;store.set('settings',settings);if(settings.tv){root.classList.remove('no-tv');lastCmp='';mountTape()}else{tvState='off';clearTimeout(tvTimer);root.classList.remove('tv-ready');root.classList.add('no-tv');$('#tvTape').textContent='';$('#tvCompare').textContent=''}});
 $('#fxIn').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>1&&v<2){settings.fx=v;store.set('settings',settings);renderPlan()}else e.target.value=settings.fx});
