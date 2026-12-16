@@ -20,6 +20,9 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
+  // ChargeLedger lives in its own folder with its own service worker: leave it alone.
+  if (url.origin === self.location.origin && url.pathname.includes('/chargeledger/')) return;
+
   // The page itself: the newest copy when online, the saved copy when offline.
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req)

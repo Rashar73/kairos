@@ -9,3 +9,11 @@ To install it as an app on iPhone, iPad or Windows, see [INSTALL.md](INSTALL.md)
 and daily picks need a free Finnhub key, which stays on your device.
 
 Kairos is a research tool, not financial advice.
+
+## ChargeLedger
+
+`chargeledger/` is a separate app: an EV home-charging cost calculator on Ontario time-of-use
+rates. **Open it:** https://rashar73.github.io/kairos/chargeledger/
+
+It ships with no charging data. Import a CSV or Excel log in the app; the sessions and settings
+are saved only in that device's local storage and never leave it.
