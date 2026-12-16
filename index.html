@@ -82,7 +82,7 @@ kbd{font:600 13px/1 var(--sans);color:var(--faint);border:1px solid var(--line2)
 .tv-ready #tvTape{display:block}
 #tvTape,#tvCompare,#tvTech,.tradingview-widget-container,.tradingview-widget-container iframe{color-scheme:normal}
 #tvTape iframe{background:transparent}
-html.snapview #tvTape{display:none!important}html.snapview.tv-ready .tape{display:flex}
+#setDlg [hidden]{display:none!important}html.snapview #tvTape{display:none!important}html.snapview.tv-ready .tape{display:flex}
 .tapewrap{background:linear-gradient(180deg,#05050d,#020205)!important;box-shadow:0 10px 30px -18px rgba(79,139,255,.55),inset 0 1px 0 rgba(46,230,214,.08)}
 .tapewrap::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;pointer-events:none;z-index:2;background:linear-gradient(90deg,transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent);background-size:200% 100%;box-shadow:0 0 10px rgba(124,92,255,.5);animation:sheen 12s linear infinite reverse}
 .tapewrap::after{z-index:2}
@@ -647,7 +647,7 @@ dl.facts dd{margin:0}
   </nav>
   <div class="hright">
    <div class="pill mkt" id="mkt" role="status"><span class="dot" aria-hidden="true"></span><span id="mktLbl">Market</span><small id="mktSub"></small></div>
-   <button class="pill" id="dataPill" type="button" aria-label="Live data settings"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 7.2a9 9 0 0 1 12.4 0M4.2 9.8a5.4 5.4 0 0 1 7.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12.6" r="1.5" fill="currentColor"/></svg><span class="t" id="dataLbl">Snapshot · Dec 16</span></button>
+   <button class="pill" id="dataPill" type="button" aria-label="Live data status"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 7.2a9 9 0 0 1 12.4 0M4.2 9.8a5.4 5.4 0 0 1 7.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12.6" r="1.5" fill="currentColor"/></svg><span class="t" id="dataLbl">Snapshot · Dec 16</span></button>
    <button class="pill" id="palBtn" type="button" aria-label="Search stocks and sections"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span class="t">Search</span><kbd class="t" id="palKbd">Ctrl K</kbd></button>
   </div>
  </div>
@@ -967,7 +967,8 @@ dl.facts dd{margin:0}
  <div class="m-in">
   <div class="m-top"><h3 id="setTitle">Live data</h3><button class="x" type="button" data-close aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
   <p class="muted small">The ticker and charts load live from TradingView whenever Kairos runs as an app or on a normal website. Add a free Finnhub key and Kairos also refreshes prices every minute, recalculates the top picks every trading day and checks the Nasdaq IPO calendar for new AI listings. Inside the Claude preview, outside data is blocked, so you see the dated snapshot.</p>
-  <div class="field" style="margin-top:18px"><label for="fhKey">Finnhub API key</label>
+  <p class="status good" id="keyLock" hidden>Your Finnhub key is connected and locked on this device.</p>
+  <div class="field" id="keyField" style="margin-top:18px"><label for="fhKey">Finnhub API key</label>
    <div class="amt"><input id="fhKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your free key"><button class="btn pri" id="fhConnect" type="button">Connect</button></div>
    <span class="hint">Free at <a href="https://finnhub.io/" target="_blank" rel="noopener">finnhub.io</a>. The key stays in this browser and is only sent to finnhub.io.</span></div>
   <p class="status" id="fhStatus" role="status"></p>
@@ -1589,12 +1590,12 @@ function renderData(){const st=$('#dStat'),ac=$('#dActs'),f=$('#keyForm');if(!st
  let h='',c='',a='',form=false;
  if(viewSnap){h=`Showing the research snapshot from <b>${SNAP_LBL}</b>. Prices, picks and listings are as they were then.`;a=settings.key?'':'<button type="button" class="btn" data-settings>Add free key</button>'}
  else if(!settings.key){h='Live prices, daily picks and the daily IPO check need a free Finnhub key. Until then you see the snapshot from <b>'+SNAP_LBL+'</b>.';form=true}
- else if(liveOn&&liveAt){h=`<b>Live</b> · prices updated ${fmtET(liveAt)} ET, refreshed every minute. Picks are recalculated every trading day.`;c='good';a='<button type="button" class="btn ghost" data-more>Settings</button>'}
- else{h=esc(fhMsg||'Connecting to Finnhub…');c=fhCls==='bad'?'bad':'';form=/rejected/.test(fhMsg);a='<button type="button" class="btn ghost" data-more>Settings</button><button type="button" class="btn ghost" data-unkey>Remove key</button>'}
+ else if(liveOn&&liveAt){h=`<b>Live</b> · prices updated ${fmtET(liveAt)} ET, refreshed every minute. Picks are recalculated every trading day.`;c='good'}
+ else{h=esc(fhMsg||'Connecting to Finnhub…');c=fhCls==='bad'?'bad':'';form=/rejected/.test(fhMsg)}
  st.innerHTML=h;st.className='dstat '+c;ac.innerHTML=a;f.hidden=!form}
 function showDataBar(){if(curPage!=='today')go('today');else scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
  setTimeout(()=>{const f=$('#keyForm'),el=f.hidden?$('#dataBar'):f;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');if(!f.hidden)$('#fhKey2').focus({preventScroll:true})},80)}
-function openSettings(){$$('dialog[open]').forEach(d=>d.close());$('#fhKey').value=settings.key||'';$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;if(!$('#fhStatus').textContent)setFh(settings.key?'Key saved in this browser.':'Not connected: showing the snapshot from '+SNAP_LBL+'.','');$('#setDlg').showModal()}
+function openSettings(){$$('dialog[open]').forEach(d=>d.close());const lk=!!settings.key&&!/rejected/.test(fhMsg);$('#keyLock').hidden=!lk;$('#keyField').hidden=lk;$('#fhStatus').hidden=lk;$('#fhOff').hidden=!!settings.key;$('#fhKey').value='';$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;if(!$('#fhStatus').textContent)setFh(settings.key?'Key saved in this browser.':'Not connected: showing the snapshot from '+SNAP_LBL+'.','');$('#setDlg').showModal()}
 
 /* ---------- market clock (New York) ---------- */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
