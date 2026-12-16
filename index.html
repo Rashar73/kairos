@@ -80,6 +80,24 @@ kbd{font:600 13px/1 var(--sans);color:var(--faint);border:1px solid var(--line2)
 @keyframes sheen{from{background-position:200% 0}to{background-position:0 0}}
 #tvTape{display:none}
 .tv-ready #tvTape{display:block}
+#tvTape,#tvCompare,#tvTech,.tradingview-widget-container,.tradingview-widget-container iframe{color-scheme:normal}
+#tvTape iframe{background:transparent}
+html.snapview #tvTape{display:none!important}html.snapview.tv-ready .tape{display:flex}
+.tapewrap{background:linear-gradient(180deg,#05050d,#020205)!important;box-shadow:0 10px 30px -18px rgba(79,139,255,.55),inset 0 1px 0 rgba(46,230,214,.08)}
+.tapewrap::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;pointer-events:none;z-index:2;background:linear-gradient(90deg,transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent,rgba(177,140,255,.9),rgba(79,139,255,.9),rgba(46,230,214,.95),transparent);background-size:200% 100%;box-shadow:0 0 10px rgba(124,92,255,.5);animation:sheen 12s linear infinite reverse}
+.tapewrap::after{z-index:2}
+.databar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 22px;padding:10px 12px 10px 10px;border:1px solid rgba(150,130,255,.24);border-radius:18px;background:rgba(8,8,20,.78);box-shadow:0 0 0 1px rgba(46,230,214,.05),0 0 34px -14px rgba(79,139,255,.55)}
+.databar .seg{flex:none}
+.dstat{margin:0;flex:1 1 280px;font-size:14.5px;line-height:1.45;color:var(--muted)}.dstat b{color:var(--ink);font-weight:600}.dstat.good b{color:var(--teal)}.dstat.bad{color:#ff9d8a}
+.dacts{display:flex;flex-wrap:wrap;gap:8px}
+.keyform{margin:-8px 0 24px;padding:18px;border:1px solid rgba(46,230,214,.28);border-radius:18px;background:rgba(6,9,20,.86);box-shadow:0 0 36px -16px rgba(46,230,214,.5)}
+.keyform h3{margin:0 0 10px;font-size:17px}
+.keyform ol{margin:0 0 14px;padding-left:22px;color:var(--muted);font-size:15px;line-height:1.65}.keyform ol b{color:var(--ink);font-weight:600}
+.keyform label{display:block;font-weight:600;font-size:14.5px;margin-bottom:8px}
+.keyform .hint{display:block;margin-top:8px;color:var(--muted);font-size:13.5px}
+.databar.flash,.keyform.flash{animation:dflash 1.4s ease}
+@keyframes dflash{40%{box-shadow:0 0 0 2px rgba(46,230,214,.85),0 0 44px rgba(46,230,214,.5)}}
+@media (prefers-reduced-motion:reduce){.tapewrap::before{animation:none}.databar.flash,.keyform.flash{animation:none}}
 .tv-ready .tape{display:none}
 .tape{display:flex;align-items:center;height:56px}
 .tape-tag{flex:none;display:flex;align-items:center;gap:9px;height:100%;padding:0 18px 0 24px;font:600 13px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:#d6d0ff;white-space:nowrap;background:linear-gradient(90deg,rgba(124,58,237,.26),rgba(79,139,255,.08));border-right:1px solid rgba(46,226,214,.42);box-shadow:8px 0 20px -12px rgba(46,230,214,.7)}
@@ -643,9 +661,26 @@ dl.facts dd{margin:0}
 <div class="appbar" id="appBar" hidden></div>
 <main id="main" tabindex="-1">
 <section id="today" class="hero" aria-labelledby="h-today">
+ <div class="wrap">
+  <div class="databar" id="dataBar" role="region" aria-label="Data source">
+   <div class="seg" data-bind="view" role="group" aria-label="Show">
+    <button type="button" data-v="live" aria-pressed="true">Live</button>
+    <button type="button" data-v="snap" aria-pressed="false">Snapshot</button>
+   </div>
+   <p class="dstat" id="dStat" role="status"></p>
+   <div class="dacts" id="dActs"></div>
+  </div>
+  <form class="keyform" id="keyForm" hidden>
+   <h3>Get your free Finnhub key</h3>
+   <ol><li>Open <a href="https://finnhub.io/" target="_blank" rel="noopener">finnhub.io</a> and tap <b>Get free API key</b>.</li><li>Sign up with your email or Google. No card is needed.</li><li>Your dashboard shows your <b>API key</b>. Copy it, paste it below and tap <b>Connect</b>.</li></ol>
+   <label for="fhKey2">Finnhub API key</label>
+   <div class="amt"><input id="fhKey2" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your free key"><button class="btn pri" type="submit">Connect</button></div>
+   <span class="hint">The key stays on this device and is only sent to finnhub.io. Add it once on each device.</span>
+  </form>
+ </div>
  <div class="wrap hero-grid">
   <div>
-   <div class="kicker"><i aria-hidden="true"></i>Research snapshot · Wednesday, December 16, 2026</div>
+   <div class="kicker"><i aria-hidden="true"></i>Research snapshot · Wednesday, December 16, 2026, 1:24 AM ET</div>
    <h1 id="h-today">AI sales are still doubling. <span class="gt">The stocks split in two.</span></h1>
    <p class="lede">Revenue at the big AI chipmakers is growing 45% to 379% a year. Yet NVIDIA is down a third since January and Oracle has lost 43%, while Micron and AMD have soared. Rising rates, debt-funded data centres and NVIDIA's leadership crisis now decide who wins. On today's numbers, quality at a fair price scores best.</p>
    <div class="toppicks" id="heroPicks"></div>
@@ -1177,10 +1212,11 @@ function renderTape(){
  $('#tapeIn').innerHTML=it+it;
  $('#tapeTag').innerHTML=liveOn?'<i class="ld"></i>Live<span class="nm-long"> · today</span>':'<i class="ld"></i>Snapshot<span class="nm-long"> · 2026 change</span><span class="nm-short"> · 2026</span>';
 }
-function renderDataPill(){$('#dataLbl').textContent=liveOn&&liveAt?'Live · '+fmtET(liveAt)+' ET':'Snapshot · Dec 16';document.documentElement.classList.toggle('live',liveOn)}
+const SNAP_LBL='Dec 16, 2026, 1:24 AM ET';
+function renderDataPill(){$('#dataLbl').textContent=liveOn&&liveAt?'Live · '+fmtET(liveAt)+' ET':'Snapshot · Dec 16, 1:24 AM ET';document.documentElement.classList.toggle('live',liveOn);renderData()}
 function renderHeroPicks(){
  const top=ranked().slice(0,3);
- $('#heroPicks').innerHTML=`<span class="lbl">${liveOn?`Today’s top picks for a ${PROFILES[state.profile].label.toLowerCase()} investor · updated daily`:`Top scores on Dec 16 for a ${PROFILES[state.profile].label.toLowerCase()} investor`}</span>`+top.map(x=>`<button type="button" class="tpchip" data-open="${x.s.t}" aria-label="${esc(x.s.n)}, score ${Math.round(x.score)}">${mono(x.s,'sm')}${esc(x.s.n)}<span class="sc" aria-hidden="true">${Math.round(x.score)}</span></button>`).join('')+'<a class="tplink" href="#picks">See why</a>';
+ $('#heroPicks').innerHTML=`<span class="lbl">${liveOn?`Today’s top picks for a ${PROFILES[state.profile].label.toLowerCase()} investor · updated daily`:`Top scores at the Dec 16, 1:24 AM ET snapshot for a ${PROFILES[state.profile].label.toLowerCase()} investor`}</span>`+top.map(x=>`<button type="button" class="tpchip" data-open="${x.s.t}" aria-label="${esc(x.s.n)}, score ${Math.round(x.score)}">${mono(x.s,'sm')}${esc(x.s.n)}<span class="sc" aria-hidden="true">${Math.round(x.score)}</span></button>`).join('')+'<a class="tplink" href="#picks">See why</a>';
 }
 function renderHero(){
  const Y=dataY(),rows=STOCKS.filter(s=>listedBefore(s,Y)).map(s=>({s,y:ytdOf(s),g:gOf(s)})).filter(r=>r.y);
@@ -1221,7 +1257,7 @@ function renderPicks(){
  $('#pickCards').innerHTML=R.slice(0,3).map(pickCard).join('');
  $('#radar').innerHTML=R.slice(3,7).map(x=>{const s=x.s,u=upside(s);return `<div class="rrow" data-open="${s.t}" role="button" tabindex="0" aria-label="${esc(s.n)}, score ${Math.round(x.score)}">${mono(s)}<div class="rinfo"><b>${esc(s.n)}</b><span>${esc(s.one)}</span></div><div class="sbar" aria-hidden="true"><i><b style="width:${x.score}%"></b></i><span class="num">${Math.round(x.score)}</span></div><div class="rup ${cls(u)}">${u==null?'—':pct(u*100)}<small>upside</small></div></div>`}).join('');
  $('#lowest').innerHTML=R.slice(-3).map(x=>{const s=x.s;return `<div class="rrow low" data-open="${s.t}" role="button" tabindex="0" aria-label="${esc(s.n)}, score ${Math.round(x.score)}">${mono(s)}<div class="rinfo"><b>${esc(s.n)}<span class="scn">${Math.round(x.score)}</span></b><span>${esc(s.bear[0])}</span></div>${chip(s.r)}</div>`}).join('');
- $('#picksAsof').textContent=liveOn?`Recalculated every trading day. Prices as of ${fmtET(liveAt)} ET.`:'As of Wednesday, December 16, 2026. Prices from Nov 25 to Dec 15.';
+ $('#picksAsof').textContent=liveOn?`Recalculated every trading day. Prices as of ${fmtET(liveAt)} ET.`:'Research snapshot taken Wednesday, December 16, 2026, 1:24 AM ET. Prices from Nov 25 to Dec 15.';
  if(liveOn)logPicks();
  renderDaily();
 }
@@ -1229,7 +1265,7 @@ function renderHow(){
  const P=['conservative','balanced','aggressive'],rows=[['Q','Margins, cash flow, balance sheet and competitive position (editorial rating)'],['V','Price against expected earnings (editorial rating; with live data it moves as the price moves)'],['U','Distance to the analysts’ average 12-month target (calculated)'],['G','Latest year-over-year revenue growth (calculated; refreshed from Finnhub with live data)'],['M','Recent price trend and estimate revisions (editorial rating; with live data it moves with the price)']];
  $('#howScore').innerHTML=`<p>Each factor is scored from 0 to 100 and weighted by your profile. A risk penalty then comes off for each step above 1 on a 1-to-5 risk scale, so a very high-risk stock needs exceptional numbers to rank well for a careful investor.</p>
  <table class="mini stack"><thead><tr><th>Factor</th><th class="r">Conservative</th><th class="r">Balanced</th><th class="r">Aggressive</th></tr></thead><tbody>${rows.map(([k,d])=>`<tr><td><b>${FACT[k]}</b><br><span class="faint">${d}</span></td>${P.map(p=>`<td class="r">${Math.round(PROFILES[p].w[k]*100)}%</td>`).join('')}</tr>`).join('')}<tr><td><b>Risk penalty</b><br><span class="faint">Points off per risk step above 1</span></td>${P.map(p=>`<td class="r">${PROFILES[p].k}</td>`).join('')}</tr></tbody></table>
- <p>Time frame shifts the weights: under a year adds 10 points to momentum (taken from quality and valuation); 3+ years adds 10 to quality (taken from momentum). Scores compare these ${SCORED.length} stocks with each other. They are not return forecasts, and even the top pick can fall 30% or more in a year.</p><p>With live data on, scores are recalculated every trading day. When a price rises, its valuation score falls, its momentum score rises and its analyst upside shrinks, and the reverse when it falls. Sales growth refreshes from Finnhub after each earnings report. Business quality and analyst targets stay at the Dec 16 research snapshot until Kairos itself is updated.</p><p>Anthropic (ANT) is tracked but not scored: Kairos was built by Claude, an AI model Anthropic makes, so ranking it would be a conflict of interest. Cerebras (CBRS) is tracked but not scored in its first year of trading, when there is too little price history and too few results as a public company.</p>`;
+ <p>Time frame shifts the weights: under a year adds 10 points to momentum (taken from quality and valuation); 3+ years adds 10 to quality (taken from momentum). Scores compare these ${SCORED.length} stocks with each other. They are not return forecasts, and even the top pick can fall 30% or more in a year.</p><p>With live data on, scores are recalculated every trading day. When a price rises, its valuation score falls, its momentum score rises and its analyst upside shrinks, and the reverse when it falls. Sales growth refreshes from Finnhub after each earnings report. Business quality and analyst targets stay at the Dec 16, 2026, 1:24 AM ET research snapshot until Kairos itself is updated.</p><p>Anthropic (ANT) is tracked but not scored: Kairos was built by Claude, an AI model Anthropic makes, so ranking it would be a conflict of interest. Cerebras (CBRS) is tracked but not scored in its first year of trading, when there is too little price history and too few results as a public company.</p>`;
 }
 function renderScreener(){
  const q=($('#scrQ').value||'').trim().toLowerCase();
@@ -1486,7 +1522,8 @@ function mountTape(){
 }
 function mountCompare(){if(tvState!=='ready'||curPage!=='trends')return;const top=ranked().slice(0,6),key=top.map(x=>x.s.t).join();if(key===lastCmp)return;lastCmp=key;tvMount($('#tvCompare'),'symbol-overview',{symbols:top.map(x=>[x.s.n,x.s.tv+'|12M']),chartOnly:false,width:'100%',height:460,locale:'en',colorTheme:'dark',autosize:false,showVolume:false,showMA:false,hideDateRanges:false,hideMarketStatus:false,hideSymbolLogo:false,scalePosition:'right',scaleMode:'Percentage',fontFamily:'Inter, sans-serif',fontSize:'10',noTimeScale:false,valuesTracking:'1',changeMode:'price-and-percent',chartType:'area',lineWidth:2,lineType:0,isTransparent:true,dateRanges:['1d|1','1m|30','3m|60','12m|1D','60m|1W','all|1M']})}
 let liveTimer=null,liveRun=0;
-function setFh(msg,c){const el=$('#fhStatus');el.textContent=msg;el.className='status '+(c||'')}
+let fhMsg='',fhCls='';
+function setFh(msg,c){const el=$('#fhStatus');el.textContent=msg;el.className='status '+(c||'');fhMsg=msg;fhCls=c||'';renderData()}
 async function fhGet(path,key){let r;try{r=await fetch('https://finnhub.io/api/v1/'+path+(path.includes('?')?'&':'?')+'token='+encodeURIComponent(key),{cache:'no-store'})}catch(e){const x=new Error('net');x.net=true;throw x}if(r.status===401){const x=new Error('auth');x.auth=true;throw x}if(r.status===403){const x=new Error('denied');x.denied=true;throw x}if(r.status===429){const x=new Error('rate');x.rate=true;throw x}if(!r.ok)throw new Error('http '+r.status);return r.json()}
 async function fhQuote(sym,key){let j;try{j=await fhGet('quote?symbol='+encodeURIComponent(sym),key)}catch(e){if(e.denied)e.auth=true;throw e}if(!j||typeof j.c!=='number'||!(j.c>0))throw new Error('empty');return j}
 let dailyBusy=false;
@@ -1496,7 +1533,7 @@ async function dailyRefresh(run,key){
  if(dailyBusy)return;dailyBusy=true;let changed=false;
  try{
   const day=nyNow().key,Y=nyNow().y;
-  for(const a of autoTrading()){if(run!==liveRun)return;try{live[a.sym]=await fhQuote(a.sym,key);changed=true;if(noteBase(a.sym,live[a.sym]))store.set('yb',yb)}catch(e){if(e.rate||e.net)break}await sleep(250)}
+  for(const a of autoTrading()){if(run!==liveRun)return;try{const q=await fhQuote(a.sym,key);if(run!==liveRun)return;live[a.sym]=q;changed=true;if(noteBase(a.sym,live[a.sym]))store.set('yb',yb)}catch(e){if(e.rate||e.net)break}await sleep(250)}
   if(fund.off!==day&&tradeDay()===day){
    const syms=[...STOCKS.map(s=>s.t),...autoTrading().map(a=>a.sym)].filter(t=>!(fund.d[t]&&fund.d[t].day===day));let n=0;
    for(const t of syms){if(run!==liveRun||n>=8)break;n++;
@@ -1527,7 +1564,7 @@ async function liveCycle0(run){
  const key=settings.key;if(!key)return;let ok=0,nb=false;
  for(const s of STOCKS){
   if(run!==liveRun)return;
-  try{live[s.t]=await fhQuote(s.t,key);ok++;nb=noteBase(s.t,live[s.t])||nb}catch(e){
+  try{const q=await fhQuote(s.t,key);if(run!==liveRun)return;live[s.t]=q;ok++;nb=noteBase(s.t,q)||nb}catch(e){
    if(e.auth){setFh('Finnhub rejected that key. Check it and try again.','bad');stopLive(true);return}
    if(e.net&&ok===0){setFh('Could not reach Finnhub from here. Inside the Claude preview, outside data is blocked: host this file yourself to go live. Showing the snapshot.','bad');stopLive(false);return}}
   await sleep(220);
@@ -1540,7 +1577,24 @@ async function liveCycle0(run){
 }
 function startLive(){stopLive(false);if(!settings.key)return;const run=++liveRun;setFh('Connecting to Finnhub…','');liveCycle(run);liveTimer=setInterval(()=>{if(!document.hidden)liveCycle(run)},60000)}
 function stopLive(clear){clearInterval(liveTimer);liveTimer=null;liveRun++;if(clear){for(const k in live)delete live[k];liveOn=false;liveAt=null;renderAll();updateSheetLive()}}
-function openSettings(){$$('dialog[open]').forEach(d=>d.close());$('#fhKey').value=settings.key||'';$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;if(!$('#fhStatus').textContent)setFh(settings.key?'Key saved in this browser.':'Not connected: showing the Dec 16 snapshot.','');$('#setDlg').showModal()}
+let viewSnap=store.get('view','live')==='snap';const stash={live:{},on:false,at:null};
+function setView(snap){
+ if(!snap&&!settings.key){viewSnap=false;store.set('view','live');root.classList.remove('snapview');state.view='live';syncSegs();renderAll();showDataBar();return}
+ if(snap!==viewSnap){viewSnap=snap;store.set('view',snap?'snap':'live');
+  if(snap){stopLive(false);stash.live=Object.assign({},live);stash.on=liveOn;stash.at=liveAt;for(const k in live)delete live[k];liveOn=false;liveAt=null}
+  else{Object.assign(live,stash.live);stash.live={};liveOn=stash.on;liveAt=stash.at;if(settings.key)startLive()}
+  root.classList.toggle('snapview',snap);renderAll();updateSheetLive()}
+ state.view=snap?'snap':'live';syncSegs();renderData()}
+function renderData(){const st=$('#dStat'),ac=$('#dActs'),f=$('#keyForm');if(!st)return;
+ let h='',c='',a='',form=false;
+ if(viewSnap){h=`Showing the research snapshot from <b>${SNAP_LBL}</b>. Prices, picks and listings are as they were then.`;a=settings.key?'':'<button type="button" class="btn" data-settings>Add free key</button>'}
+ else if(!settings.key){h='Live prices, daily picks and the daily IPO check need a free Finnhub key. Until then you see the snapshot from <b>'+SNAP_LBL+'</b>.';form=true}
+ else if(liveOn&&liveAt){h=`<b>Live</b> · prices updated ${fmtET(liveAt)} ET, refreshed every minute. Picks are recalculated every trading day.`;c='good';a='<button type="button" class="btn ghost" data-more>Settings</button>'}
+ else{h=esc(fhMsg||'Connecting to Finnhub…');c=fhCls==='bad'?'bad':'';form=/rejected/.test(fhMsg);a='<button type="button" class="btn ghost" data-more>Settings</button><button type="button" class="btn ghost" data-unkey>Remove key</button>'}
+ st.innerHTML=h;st.className='dstat '+c;ac.innerHTML=a;f.hidden=!form}
+function showDataBar(){if(curPage!=='today')go('today');else scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ setTimeout(()=>{const f=$('#keyForm'),el=f.hidden?$('#dataBar'):f;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');if(!f.hidden)$('#fhKey2').focus({preventScroll:true})},80)}
+function openSettings(){$$('dialog[open]').forEach(d=>d.close());$('#fhKey').value=settings.key||'';$('#tvOn').checked=!!settings.tv;$('#fxIn').value=settings.fx;if(!$('#fhStatus').textContent)setFh(settings.key?'Key saved in this browser.':'Not connected: showing the snapshot from '+SNAP_LBL+'.','');$('#setDlg').showModal()}
 
 /* ---------- market clock (New York) ---------- */
 const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -1583,7 +1637,7 @@ function renderListings(){
  const autoL=liveOn?ipos.list.filter(a=>isOn(a)&&+a.date.slice(0,4)===Y):[],autoU=liveOn?ipos.list.filter(a=>!isOn(a)&&(!a.date||a.date>=today)):[];
  g.innerHTML=mine.map(newCard).join('')+autoL.map(autoCard).join('')||`<p class="nempty">No new AI listings on the Nasdaq yet in ${Y}.</p>`;
  $('#upGrid').innerHTML=UPCOMING.map(upCard).join('')+autoU.map(autoCard).join('');
- $('#newAsof').textContent=liveOn?(ipos.off===today?'IPO calendar not available on this Finnhub plan':ipos.at&&ipos.day===today?`IPO calendar checked ${fmtET(new Date(ipos.at))} ET`:'Checking the IPO calendar…'):'Research snapshot, Dec 16';
+ $('#newAsof').textContent=liveOn?(ipos.off===today?'IPO calendar not available on this Finnhub plan':ipos.at&&ipos.day===today?`IPO calendar checked ${fmtET(new Date(ipos.at))} ET`:'Checking the IPO calendar…'):'Research snapshot, Dec 16, 1:24 AM ET';
  $('#newNote').textContent=liveOn?'Kairos checks the Nasdaq IPO calendar once a day and adds companies whose names suggest AI. Some matches won’t be AI companies and some AI companies won’t match, so check what a company does before you buy.':'With live data on, Kairos also checks the Nasdaq IPO calendar every day and adds new AI listings here automatically.';
 }
 const pkey=()=>state.profile+'|'+state.horizon;
@@ -1593,7 +1647,7 @@ function logPicks(){const d=tradeDay();if(d<=SNAP_DAY)return;(pickLog[d]=pickLog
 function dayLabel(k){const[y,m,d]=ymd(k);return `${DOW[wkday(k)]}, ${MON[m-1]} ${d}`+(y!==nyNow().y?`, ${y}`:'')}
 function renderDaily(){
  const el=$('#pickDaily');if(!el)return;
- if(!liveOn){el.innerHTML=`<p>${INFO_ICON}<span>Daily updates are off, so these picks come from the Dec 16 research snapshot. With live data on, Kairos recalculates them every trading day and shows how the top three changed.</span></p><button type="button" class="btn" data-settings>Turn on daily updates</button>`;return}
+ if(!liveOn){el.innerHTML=viewSnap?`<p>${INFO_ICON}<span>You are viewing the research snapshot from ${SNAP_LBL}, so these are the picks as they stood then. Switch to Live at the top of the Today page to see today’s picks.</span></p>`:`<p>${INFO_ICON}<span>Daily updates are off, so these picks come from the research snapshot from ${SNAP_LBL}. With a free Finnhub key, Kairos recalculates them every trading day and shows how the top three changed.</span></p><button type="button" class="btn" data-settings>Turn on daily updates</button>`;return}
  const k=pkey(),H=Object.keys(pickLog).filter(d=>d>SNAP_DAY&&pickLog[d]&&Array.isArray(pickLog[d][k])).sort().reverse().slice(0,4).map(d=>({d,top:pickLog[d][k]}));
  H.push({d:SNAP_DAY,top:snapTop(),snap:true});
  const nm=t=>{const s=byT(t);return s?(s.sn||s.n):t},cur=H[0],prev=H[1];let ch='';
@@ -1605,13 +1659,16 @@ document.addEventListener('click',e=>{
  const t=e.target;if(!(t instanceof Element))return;
  const sb=t.closest('.seg button');
  if(sb){const g=sb.parentElement.dataset.bind,v=sb.dataset.v;if(!g||!v)return;
+  if(g==='view'){setView(v==='snap');return}
   if(g==='profile'&&state.profile!==v){state.profile=v;const p=PROFILES[v];planIn.n=p.n;planIn.core=p.core;planIn.cap=p.cap;savePlan();syncPlanInputs()}
   else if(g==='horizon')state.horizon=v;else if(g==='seg')state.seg=v;
   saveState();syncSegs();renderAll();return}
  const ha=t.closest('a[href^="#"]');
  if(ha&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){const id=ha.getAttribute('href').slice(1);if(pageOf(id)){e.preventDefault();ha.closest('dialog')?.close();go(id);return}}
  if(t.closest('a'))return;
- if(t.closest('[data-settings]')){openSettings();return}
+ if(t.closest('[data-settings]')){showDataBar();return}
+ if(t.closest('[data-more]')){openSettings();return}
+ if(t.closest('[data-unkey]')){disconnectKey();return}
  if(t.closest('#appX')){store.set('appbarOff',true);renderInstall();return}
  if(t.closest('#appInstall')&&installEvt){const ev=installEvt;installEvt=null;ev.prompt();(ev.userChoice||Promise.resolve()).finally(renderInstall);return}
  const cl=t.closest('[data-close]');if(cl){cl.closest('dialog')?.close();return}
@@ -1633,7 +1690,7 @@ addEventListener('scroll',()=>{tipOn=null;hideTip()},{passive:true});
 $('#palIn').addEventListener('input',renderPal);
 $('#palIn').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){e.preventDefault();palMove(1)}else if(e.key==='ArrowUp'){e.preventDefault();palMove(-1)}else if(e.key==='Enter'){e.preventDefault();palGo(palIdx)}});
 $('#palBtn').addEventListener('click',openPal);
-$('#dataPill').addEventListener('click',openSettings);
+$('#dataPill').addEventListener('click',showDataBar);
 for(const d of $$('dialog'))d.addEventListener('click',e=>{if(e.target===d)d.close()});
 $('#sheet').addEventListener('close',()=>{if($('#sheet').open)return;sheetT=null;hideTip();$('#sheetBody').textContent=''});
 const onPlan=()=>{planIn.amt=Math.max(0,parseFloat($('#pAmt').value)||0);planIn.cur=$('#pCur').value;planIn.n=+$('#pN').value;planIn.core=+$('#pCore').value;planIn.cap=+$('#pCap').value;planIn.acct=$('#pAcct').value;planIn.broker=$('#pBroker').value;planIn.safe=$('#pSafe').checked;$('#pNo').textContent=planIn.n;$('#pCoreo').textContent=planIn.core+'%';$('#pCapo').textContent=planIn.cap+'%';savePlan();renderPlan()};
@@ -1643,9 +1700,12 @@ const onGoal=()=>{goalIn.start=Math.max(0,parseFloat($('#gStart').value)||0);goa
 for(const id of ['gStart','gMonthly','gRet','gGoal','gWr'])$('#'+id).addEventListener('input',onGoal);
 $('#scrQ').addEventListener('input',renderScreener);
 $('#scrSort').addEventListener('change',e=>{state.sort=e.target.value;saveState();renderScreener()});
-$('#fhConnect').addEventListener('click',()=>{const k=$('#fhKey').value.trim();if(!k){setFh('Paste your Finnhub key first.','bad');return}settings.key=k;store.set('settings',settings);startLive()});
+function connectKey(k){k=String(k||'').trim();if(!k){setFh('Paste your Finnhub key first.','bad');return false}settings.key=k;store.set('settings',settings);if(viewSnap)setView(false);else startLive();return true}
+$('#fhConnect').addEventListener('click',()=>{connectKey($('#fhKey').value)});
+$('#keyForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#fhKey2');if(connectKey(i.value)){i.value='';i.blur()}});
 $('#fhKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#fhConnect').click()}});
-$('#fhOff').addEventListener('click',()=>{settings.key='';store.set('settings',settings);$('#fhKey').value='';stopLive(true);setFh('Disconnected. Showing the Dec 16 snapshot.','')});
+function disconnectKey(){settings.key='';store.set('settings',settings);$('#fhKey').value='';stopLive(true);setFh('Disconnected. Showing the snapshot from '+SNAP_LBL+'.','')}
+$('#fhOff').addEventListener('click',disconnectKey);
 $('#tvOn').addEventListener('change',e=>{settings.tv=e.target.checked;store.set('settings',settings);if(settings.tv){root.classList.remove('no-tv');lastCmp='';mountTape()}else{tvState='off';clearTimeout(tvTimer);root.classList.remove('tv-ready');root.classList.add('no-tv');$('#tvTape').textContent='';$('#tvCompare').textContent=''}});
 $('#fxIn').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(v>1&&v<2){settings.fx=v;store.set('settings',settings);renderPlan()}else e.target.value=settings.fx});
 $('#copyPlan').addEventListener('click',async()=>{const txt=planText(),b=$('#copyPlan');try{await navigator.clipboard.writeText(txt);b.textContent='Copied';setTimeout(()=>{b.textContent='Copy plan'},1600)}catch(err){$('#copyTxt').value=txt;$('#copyDlg').showModal();$('#copyTxt').focus();$('#copyTxt').select()}});
@@ -1692,7 +1752,8 @@ renderAll();renderGoal();
 renderInstall();
 renderClock();setInterval(renderClock,30000);
 mountTape();
-if(settings.key)startLive();
+root.classList.toggle('snapview',viewSnap);state.view=viewSnap?'snap':'live';syncSegs();renderData();
+if(settings.key&&!viewSnap)startLive();
 let rqG=0,rqC=0;
 const roGoal=new ResizeObserver(()=>{cancelAnimationFrame(rqG);rqG=requestAnimationFrame(drawGoal)});roGoal.observe($('#goalChart'));
 const roCone=new ResizeObserver(()=>{cancelAnimationFrame(rqC);rqC=requestAnimationFrame(()=>{if($('#sheet').open&&sheetT)drawCone(byT(sheetT))})});roCone.observe($('#sheetBody'));
