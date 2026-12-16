@@ -12,8 +12,8 @@ Kairos is a research tool, not financial advice.
 
 ## ChargeLedger
 
-`chargeledger/` is a separate app: an EV home-charging cost calculator on Ontario time-of-use
-rates. **Open it:** https://rashar73.github.io/kairos/chargeledger/
+`chargeledger/` is a separate app: an EV home-charging cost dashboard for London Hydro price
+plans. **Open it:** https://rashar73.github.io/kairos/chargeledger/
 
-It ships with no charging data. Import a CSV or Excel log in the app; the sessions and settings
-are saved only in that device's local storage and never leave it.
+It ships with no charging data. On first open it asks for a ChargeLedger data file (JSON); the
+sessions and bills in it are saved only in that device's local storage and never leave it.
