@@ -547,7 +547,7 @@ function drawChart(el){
  const groups=cfg.groups,max=Math.max(1e-6,...groups.map(g=>Math.max(...g.bars.map(b=>b.hi??b.v)))),st=niceStep(max),top=Math.ceil(max/st-1e-9)*st||st,y=v=>T+ph-v/top*ph,bw=pw/groups.length;
  const fmtY=v=>cfg.metric==='cost'?'$'+(st<1?v.toFixed(2):Math.round(v)):Math.round(v).toLocaleString('en-CA');
  let g=`<defs><linearGradient id="gi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7cf7"/><stop offset="1" stop-color="#4d5ee7"/></linearGradient><linearGradient id="gh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b5de6"/><stop offset="1" stop-color="#3243c9"/></linearGradient><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1fc493"/><stop offset="1" stop-color="#00846a"/></linearGradient><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><rect width="2.2" height="5" fill="#d67516"/></pattern></defs>`;
- groups.forEach((gr,i)=>{if(gr.cur)g+=`<rect x="${L+bw*i+bw*.08}" y="${T}" width="${bw*.84}" height="${ph}" rx="4" fill="#eaf6f1"/>`});
+ groups.forEach((gr,i)=>{if(gr.cur)g+=`<rect x="${L+bw*i+bw*.08}" y="${T}" width="${bw*.84}" height="${ph}" rx="4" fill="#1fc493" fill-opacity=".13"/>`});
  g+=`<rect id="hov" x="0" y="${T}" width="0" height="${ph}" rx="4" fill="#eef1fa" opacity="0"/>`;
  for(let v=0;v<=top+1e-9;v+=st)g+=`<line x1="${L}" x2="${W0}" y1="${y(v)}" y2="${y(v)}" stroke="#e2e6ee" stroke-dasharray="4 4"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#8a94a8">${fmtY(v)}</text>`;
  const rr=(x,y0,w,h,r)=>{if(h<=0)return'';r=Math.min(r,w/2,h);return `M${x},${y0+h}V${y0+r}Q${x},${y0} ${x+r},${y0}H${x+w-r}Q${x+w},${y0} ${x+w},${y0+r}V${y0+h}Z`};
