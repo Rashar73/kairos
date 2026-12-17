@@ -113,7 +113,7 @@ main{padding-top:34px;padding-bottom:10px}
 </main>
 
 <style>
-.hero{margin-top:14px;position:relative;overflow:hidden;border-radius:18px;color:#fff;background:radial-gradient(55% 125% at 36% 108%,#3a4ea6 0%,rgba(58,78,166,.55) 38%,rgba(58,78,166,0) 70%),linear-gradient(100deg,#13204e 0%,#172560 36%,#121f4a 66%,#0e1a3c 100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px) 1px minmax(0,420px);align-items:center;gap:0 30px;padding:26px 30px;min-height:231px;isolation:isolate}
+.hero{margin-top:14px;position:relative;overflow:hidden;border-radius:18px;color:#fff;background:radial-gradient(55% 125% at 36% 108%,#3a4ea6 0%,rgba(58,78,166,.55) 38%,rgba(58,78,166,0) 70%),linear-gradient(100deg,#13204e 0%,#172560 36%,#121f4a 66%,#0e1a3c 100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,360px) 1px minmax(0,420px);align-items:center;gap:0 30px;padding:26px 30px;min-height:231px;isolation:isolate;border:1px solid var(--pc);box-shadow:0 0 10px var(--pc),0 0 26px color-mix(in srgb,var(--pc) 45%,transparent),inset 0 0 14px color-mix(in srgb,var(--pc) 30%,transparent)}
 .hero .waves{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
 .hero .lbl{display:flex;align-items:center;gap:10px;font-size:14px;color:rgba(255,255,255,.88)}
 .pchip{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:999px;background:rgba(30,32,48,.72);font-weight:600;font-size:13.5px}
@@ -528,7 +528,7 @@ function heroHTML(){
  const nxTxt=nx?`${PER[touPeriod(nx)].n} starts ${dayStart(nx)>+TODAY?(+dayStart(nx)===+addDays(TODAY,1)?'tomorrow at ':DOW[nx.getUTCDay()]+' at '):'at '}${fT(nx)}`:'';
  let seg='',run=null;for(let i=0;i<24;i++){const q=touPeriod(W(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate(),i));if(run&&run.p===q)run.n++;else{if(run)seg+=`<i style="flex:${run.n};--c:${PER[run.p].c}"></i>`;run={p:q,n:1}}}seg+=`<i style="flex:${run.n};--c:${PER[run.p].c}"></i>`;
  const pos=(t.getUTCHours()*60+t.getUTCMinutes())/1440*100,summer=isSummer(t),off=isOffDay(t);
- return `<section class="hero" aria-label="Current electricity rate">${WAVES}
+ return `<section class="hero" style="--pc:${PER[p].c}" aria-label="Current electricity rate">${WAVES}
  <div><div class="lbl">${ST.hst?'With HST':'Before HST'}<span class="pchip" style="color:${PER[p].c}">${PER[p].n}</span></div>
  <div class="price">${pr(ps[p])}<small>/ kWh</small></div><div class="nextc">${nxTxt}</div></div>
  <div class="car"><img src="${CAR}" alt="Black Audi RS e-tron GT Performance" width="709" height="354"></div>
