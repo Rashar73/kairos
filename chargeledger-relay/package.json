@@ -1,0 +1,7 @@
+{
+  "name": "chargeledger-relay",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev", "test": "node test/fake-charger.mjs" },
+  "devDependencies": { "wrangler": "^4.176.0", "ws": "^8.18.0" }
+}

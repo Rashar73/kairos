@@ -99,6 +99,16 @@ main{padding-top:34px;padding-bottom:10px}
  .datebtn{justify-content:center}
 }
 </style>
+<style>
+#liveBar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 16px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
+#liveBar .ld{width:9px;height:9px;border-radius:50%;background:var(--mute2);flex:none}
+#liveBar.chg{border-color:rgba(47,211,159,.45);box-shadow:0 0 18px rgba(47,211,159,.12)}
+#liveBar.chg .ld{background:var(--green);box-shadow:0 0 8px var(--green);animation:lpulse 1.6s ease-in-out infinite}
+#liveBar.on .ld{background:var(--green)}#liveBar.bad .ld{background:var(--red)}
+#liveBar b{color:var(--ink);font-weight:600}#liveBar .mu{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
+@keyframes lpulse{50%{opacity:.35}}
+.livef{margin-top:20px;padding-top:16px;border-top:1px solid var(--line2)}
+</style>
 <main class="wrap" id="main">
  <div class="ph">
   <div><h1 id="title">Charging overview</h1><div class="sub">Audi RS e-tron GT Performance<i>·</i>London Hydro</div></div>
@@ -108,6 +118,7 @@ main{padding-top:34px;padding-bottom:10px}
    <button class="iconbtn" id="setBtn" aria-label="Calculation settings"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></svg></button>
   </div>
  </div>
+ <div id="liveBar" role="status" hidden></div>
  <div id="note"></div>
  <div id="view"></div>
 </main>
@@ -754,7 +765,16 @@ function settingsDlg(){
  <p>Leave blank for monthly estimates or enter 15–60 days. The ${fMD(CONFIRMED.bill)} bill always covers ${fR2(CONFIRMED.start,CONFIRMED.end)}. Monthly estimates count back from ${fMD(CONFIRMED.start)} or forward from ${fMD(addDays(CONFIRMED.end,1))}, using the last day of shorter months when needed.</p>
  <label class="f">Pricing<select id="pm" class="sel"><option value="hist"${ST.pricing==='hist'?' selected':''}>Historical rates by charging date</option><option value="current"${ST.pricing==='current'?' selected':''}>Apply ${PRICES[PRICES.length-1].label} rates to all sessions</option></select></label>
  <p>Changes apply to this visit. Adjusting cycle length resets the range to month to date.</p><p id="clErr" style="color:var(--red)" hidden>Enter a length from 15 to 60 days, or leave it blank.</p>
- <div class="dact"><button class="lnk" id="sReset">Restore defaults</button><button class="bpri" id="sApply">Apply settings</button></div>`,()=>{
+ <div class="dact"><button class="lnk" id="sReset">Restore defaults</button><button class="bpri" id="sApply">Apply settings</button></div>
+ <div class="livef"><h3 style="margin-top:0">Grizzl-E live data</h3><p>Adds new sessions from your charger relay automatically and shows when the car is charging. Stays on this device.</p>
+ <label class="f">Relay address<input type="url" id="lvUrl" placeholder="https://relay.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().url||'')}"></label>
+ <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label>
+ <p id="lvMsg" class="mu" aria-live="polite"></p>
+ <div class="dact"><button class="lnk" id="lvOff">Turn off</button><button class="bpri" id="lvSave">Save and sync</button></div></div>`,()=>{
+  $('#lvOff').onclick=()=>{clLive.reset();$('#lvUrl').value='';$('#lvKey').value='';$('#lvMsg').textContent='Live data is off on this device.'};
+  $('#lvSave').onclick=async()=>{const u=$('#lvUrl').value.trim(),k=$('#lvKey').value.trim(),m=$('#lvMsg');if(!/^https:\/\//.test(u)||!k){m.textContent='Enter the relay’s https address and its read key.';return}
+   const c=clLive.cfg();if(c.url!==u)c.last=0;c.url=u;c.key=k;clLive.saveCfg(c);m.textContent='Syncing…';const r=await clLive.sync();
+   if(r.error){m.textContent='Couldn’t sync: '+r.error+'.';return}m.textContent=r.added?`Added ${r.added} new session${r.added===1?'':'s'}. Reloading…`:'Connected. No new sessions yet.';if(r.added)setTimeout(()=>location.reload(),900)};
   $('#sReset').onclick=()=>{$('#cl').value='';$('#pm').value='hist'};
   $('#sApply').onclick=()=>{const v=$('#cl').value.trim();let L=null;if(v){L=Math.round(+v);if(!(L>=15&&L<=60)){$('#clErr').hidden=false;return}}
    if(L!==ST.clen){ST.clen=L;CY=cycles();ST.range={k:'mtd'};if(ST.crange.k==='cycle')ST.crange={k:'all'}}ST.pricing=$('#pm').value;CACHE.clear();closeDlg();render()};
@@ -831,6 +851,58 @@ if(hot&&hot.snapshot)hot.snapshot(()=>JSON.parse(JSON.stringify(ST)));
 const boot=d=>{if(d&&d.tab)Object.assign(ST,d);const h=location.hash.slice(1);if(TABS.includes(h))ST.tab=h;if(ST.clen)CY=cycles();render()};
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 }
+</script>
+<script>
+/* Live data from the Grizzl-E: sessions come from your own relay (see chargeledger-relay) and are added to this device's local storage. */
+window.clLive=(()=>{
+ const KEY='chargeledger-live-v1',bar=document.getElementById('liveBar');
+ const cfg=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(e){return{}}};
+ const saveCfg=c=>localStorage.setItem(KEY,JSON.stringify(c));
+ const base=u=>String(u||'').trim().replace(/\/+$/,'');
+ const tm=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/Toronto',hour:'numeric',minute:'2-digit'});
+ const ago=iso=>{const m=Math.round((Date.now()-Date.parse(iso))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+ const STATUS={Available:'Ready, no car plugged in',Preparing:'Car plugged in, waiting to charge',Charging:'Charging',SuspendedEV:'Car paused charging',SuspendedEVSE:'Charger paused charging',Finishing:'Session finished',Faulted:'Charger fault',Unavailable:'Charger unavailable'};
+ function show(live,c){
+  if(!bar)return;bar.hidden=false;bar.className='';
+  if(!live){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Couldn’t reach your Grizzl-E relay${c.err?' ('+c.err+')':''}.</span>${c.at?`<span class="mu">Last sync ${ago(c.at)}</span>`:''}`;return}
+  if(!live.connected){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E offline${live.seen?' since '+tm(live.seen):''}</span><span class="mu">Synced ${ago(c.at)}</span>`;return}
+  if(live.sessionStart&&(live.status==='Charging'||live.status==='SuspendedEV'||live.status==='SuspendedEVSE')){
+   const kw=live.watts!=null?(live.watts/1000).toFixed(1)+' kW':'';
+   bar.className=live.status==='Charging'?'chg':'on';
+   bar.innerHTML=`<span class="ld"></span><span><b>${STATUS[live.status]}</b>${kw&&live.status==='Charging'?' · '+kw:''} · ${(live.sessionKwh||0).toFixed(2)} kWh since ${tm(live.sessionStart)}</span><span class="mu">Live</span>`;return}
+  bar.className='on';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E · ${STATUS[live.status]||live.status||'Connected'}</span><span class="mu">Synced ${ago(c.at)}</span>`;
+ }
+ async function sync(){
+  const c=cfg();if(!c.url||!c.key)return{off:true};
+  let j;
+  try{
+   const r=await fetch(base(c.url)+'/api/sessions?since='+(c.last||0),{headers:{'X-Key':c.key},cache:'no-store'});
+   if(r.status===401)throw new Error('wrong key');if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json();
+  }catch(e){c.err=e.message==='Failed to fetch'?'no connection':e.message;saveCfg(c);show(null,c);return{error:c.err}}
+  const d=window.CL_DATA;let added=0;
+  const done=(j.sessions||[]).filter(x=>!x.open),open=(j.sessions||[]).filter(x=>x.open);
+  if(d){
+   const has=new Set(d.raw.map(r=>r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
+   for(const x of done){
+    if(x.year!==d.year||has.has(x.start)||x.kwh<=0)continue; // already there, another year, or no energy
+    d.raw.push([next++,x.start,x.secs,x.kwh]);has.add(x.start);added++;
+   }
+   if(added){d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);localStorage.setItem(window.CL_KEY,JSON.stringify(d))}
+  }
+  const maxDone=done.length?Math.max(...done.map(x=>x.id)):c.last||0,minOpen=open.length?Math.min(...open.map(x=>x.id)):Infinity;
+  c.last=Math.min(maxDone,minOpen-1);c.at=new Date().toISOString();delete c.err;saveCfg(c);
+  show(j.live,c);
+  return{added,live:j.live};
+ }
+ async function start(){
+  const r=await sync();if(r.off)return;
+  if(r.added&&!document.querySelector('dialog[open]'))return location.reload();
+  setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
+ }
+ return{cfg,saveCfg,sync,start,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
+})();
+clLive.start();
 </script>
 <script>
 document.querySelectorAll('.clFile').forEach(inp=>inp.addEventListener('change',async()=>{
