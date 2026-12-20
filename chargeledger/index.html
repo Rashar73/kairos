@@ -883,6 +883,8 @@ window.clLive=(()=>{
  function show(live,c){
   if(!bar)return;bar.hidden=false;bar.className='';
   if(!live){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Couldn’t reach ${who(c)}${c.err?' ('+c.err+')':''}.</span>${c.at?`<span class="mu">Last sync ${ago(c.at)}</span>`:''}`;return}
+  if(live.cloudError){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Relay couldn’t read Grizzl-E Connect: ${String(live.cloudError).replace(/[<>&]/g,'')}</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
+  if(!live.connected&&!live.status&&!live.source){bar.className='';bar.innerHTML=`<span class="ld"></span><span>Relay connected. Waiting for its first Grizzl-E reading (up to a minute).</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
   if(!live.connected){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E offline</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
   if(live.sessionStart&&(live.status==='Charging'||live.status==='SuspendedEV'||live.status==='SuspendedEVSE')){
    const kw=live.watts!=null?(live.watts/1000).toFixed(1)+' kW':'';
