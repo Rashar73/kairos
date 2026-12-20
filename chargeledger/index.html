@@ -101,13 +101,32 @@ main{padding-top:34px;padding-bottom:10px}
 </style>
 <style>
 #liveBar[hidden]{display:none}
-#liveBar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 16px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
-#liveBar .ld{width:9px;height:9px;border-radius:50%;background:var(--mute2);flex:none}
-#liveBar.chg{border-color:rgba(47,211,159,.45);box-shadow:0 0 18px rgba(47,211,159,.12)}
-#liveBar.chg .ld{background:var(--green);box-shadow:0 0 8px var(--green);animation:lpulse 1.6s ease-in-out infinite}
-#liveBar.on .ld{background:var(--green)}#liveBar.bad .ld{background:var(--red)}
-#liveBar b{color:var(--ink);font-weight:600}#liveBar .mu{margin-left:auto;color:var(--mute);font-size:13px;white-space:nowrap}
-@keyframes lpulse{50%{opacity:.35}}
+#liveBar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px 16px}
+#liveBar.chg{border-color:rgba(47,211,159,.75);box-shadow:0 0 0 1px rgba(47,211,159,.25),0 0 22px rgba(47,211,159,.22)}
+#liveBar.bad{border-color:rgba(255,138,101,.45)}
+.lv-top{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--line2)}
+.lv-ico{width:48px;height:48px;border-radius:12px;background:#222b48;display:grid;place-items:center;flex:none}
+.lv-h{flex:1}.lv-h b{font-size:18px;font-weight:700;color:var(--ink);margin-right:10px}
+.lv-chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(124,135,160,.16);color:var(--ink2);vertical-align:2px}
+.lv-chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.chg .lv-chip{background:rgba(47,211,159,.14);color:var(--green)}.chg .lv-chip i{box-shadow:0 0 6px var(--green);animation:lpulse 1.6s ease-in-out infinite}
+.on .lv-chip{color:var(--green)}.bad .lv-chip{background:rgba(255,138,101,.14);color:var(--red)}
+.lv-sub{margin-top:4px;font-size:14px;color:var(--mute)}
+.lv-btns{display:flex;gap:10px;flex:none}
+.lv-btns button{height:42px;border:1px solid #2c3650;background:#192036;border-radius:10px;padding:0 16px;font-size:14.5px;font-weight:600;color:var(--ink)}
+.lv-btns .lv-rf{width:42px;padding:0;display:grid;place-items:center;color:var(--ink2)}
+.lv-btns .lv-rf.spin svg{animation:lspin .8s linear infinite}
+.lv-m{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-top:16px}
+.lv-m>div{padding:0 18px;border-left:1px solid var(--line2)}.lv-m>div:first-child{padding-left:0;border-left:0}
+.lv-m span{display:block;font-size:14px;color:var(--mute)}.lv-m b{display:block;margin-top:4px;font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-f{margin-top:14px;font-size:13.5px;color:var(--mute)}
+@keyframes lpulse{50%{opacity:.35}}@keyframes lspin{to{transform:rotate(360deg)}}
+@media (max-width:760px){
+ #liveBar{padding:16px 16px 14px}.lv-top{flex-wrap:wrap;gap:12px}.lv-ico{width:42px;height:42px}
+ .lv-btns{width:100%}.lv-btns button:not(.lv-rf){flex:1}
+ .lv-m{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}.lv-m>div{padding:0 12px}.lv-m>div:nth-child(odd){padding-left:0;border-left:0}
+ .lv-m>div:last-child{grid-column:1/-1;padding-left:0;border-left:0}.lv-m b{font-size:21px}
+}
 .livef{margin-top:20px;padding-top:16px;border-top:1px solid var(--line2)}
 </style>
 <main class="wrap" id="main">
@@ -858,6 +877,8 @@ $('#hstBtn').onclick=()=>{ST.hst=!ST.hst;render()};
 $('#dateBtn').onclick=dateDlg;$('#setBtn').onclick=settingsDlg;$('#howBtn').onclick=howDlg;$('#exportBtn').onclick=exportDlg;
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)&&t!==ST.tab){ST.tab=t;render()}});
 setInterval(()=>{const n=nowWall();if(n.getUTCMinutes()===NOW.getUTCMinutes())return;const dayChanged=+dayStart(n)!==+TODAY;NOW=n;TODAY=dayStart(n);if(dayChanged&&!dlg.open){render();return}const hr=document.querySelector('.hero');if(hr)hr.outerHTML=heroHTML()},15000);
+/* used by the live charger card */
+window.clApp={hst:()=>ST.hst,settings:()=>settingsDlg(),cost(startIso,secs,kwh){try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(startIso)).map(x=>[x.type,x.value]));const st=W(+p.year,+p.month,+p.day,+p.hour%24,+p.minute,+p.second);return sessionCost({id:0,start:st,secs:Math.max(1,secs),kwh},'tou',ST.pricing).cents*H()/100}catch(e){return null}}};
 const hot=self.claude&&self.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>JSON.parse(JSON.stringify(ST)));
 const boot=d=>{if(d&&d.tab)Object.assign(ST,d);const h=location.hash.slice(1);if(TABS.includes(h))ST.tab=h;if(ST.clen)CY=cycles();render()};
@@ -880,17 +901,37 @@ window.clLive=(()=>{
  const num=v=>Array.isArray(v)?num(v[0]):v==null||v===''||!isFinite(+v)?null:+v;
  const STATUS={Available:'Ready, no car plugged in',Preparing:'Car plugged in, waiting to charge',Charging:'Charging',SuspendedEV:'Car paused charging',SuspendedEVSE:'Charger paused charging',Finishing:'Session finished',Faulted:'Charger fault',Unavailable:'Charger unavailable'};
  const who=c=>c.mode==='grizzle'?'Grizzl-E Connect':'your Grizzl-E relay';
+ const tms=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/Toronto',hour:'numeric',minute:'2-digit',second:'2-digit'})+' ET';
+ const f2=v=>(+v).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const clean=v=>String(v==null?'':v).replace(/[<>&"]/g,'');
+ const PLUG='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9fb0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="18" rx="2.5"/><path d="M9.5 7 7.5 11h3l-2 4"/><path d="M14 9h2.5a2 2 0 0 1 2 2v3.5a1.5 1.5 0 0 0 3 0V8"/><path d="M19.5 4v3M22 4v3"/></svg>';
+ const RF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
+ const CHIP={Available:'Ready',Preparing:'Plugged in',Charging:'Charging',SuspendedEV:'Car paused',SuspendedEVSE:'Charger paused',Finishing:'Finished',Faulted:'Fault',Unavailable:'Unavailable'};
+ let last=null;
  function show(live,c){
-  if(!bar)return;bar.hidden=false;bar.className='';
-  if(!live){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Couldn’t reach ${who(c)}${c.err?' ('+c.err+')':''}.</span>${c.at?`<span class="mu">Last sync ${ago(c.at)}</span>`:''}`;return}
-  if(live.cloudError){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Relay couldn’t read Grizzl-E Connect: ${String(live.cloudError).replace(/[<>&]/g,'')}</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
-  if(!live.connected&&!live.status&&!live.source){bar.className='';bar.innerHTML=`<span class="ld"></span><span>Relay connected. Waiting for its first Grizzl-E reading (up to a minute).</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
-  if(!live.connected){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E offline</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
-  if(live.sessionStart&&(live.status==='Charging'||live.status==='SuspendedEV'||live.status==='SuspendedEVSE')){
-   const kw=live.watts!=null?(live.watts/1000).toFixed(1)+' kW':'';
-   bar.className=live.status==='Charging'?'chg':'on';
-   bar.innerHTML=`<span class="ld"></span><span><b>${STATUS[live.status]}</b>${kw&&live.status==='Charging'?' · '+kw:''} · ${(live.sessionKwh||0).toFixed(2)} kWh since ${tm(live.sessionStart)}</span><span class="mu">Live</span>`;return}
-  bar.className='on';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E · ${STATUS[live.status]||live.status||'Connected'}</span><span class="mu">Checked ${ago(c.at)}</span>`;
+  if(!bar)return;last=[live,c];bar.hidden=false;
+  const app=window.clApp,hst=app?app.hst():true,src=c.mode==='grizzle'?'Grizzl-E Connect':'your relay';
+  let cls='',chip='Connected',sub='',foot='',m=null;
+  const n=c.addedTotal||0,inc=n?` ${n} completed session${n===1?'':'s'} from Connect included.`:'';
+  if(!live){cls='bad';chip='No data';sub=`Couldn’t reach ${src}${c.err?': '+clean(c.err):''}${c.at?' · Last sync '+ago(c.at):''}`;foot='ChargeLedger keeps trying every 30 seconds.'}
+  else if(live.cloudError){cls='bad';chip='Error';sub=`The relay couldn’t read Grizzl-E Connect: ${clean(live.cloudError)}`;foot='Check the relay’s GRIZZLE_EMAIL and GRIZZLE_PASSWORD secrets in Cloudflare.'}
+  else if(!live.connected&&!live.status&&!live.source){chip='Waiting';sub='Relay connected. Waiting for its first Grizzl-E reading (up to a minute).'}
+  else if(!live.connected){cls='bad';chip='Offline';sub=`Grizzl-E isn’t online${live.seen?' · Checked '+tms(live.seen):''}`;foot='Make sure the charger has Wi-Fi.'+inc}
+  else{
+   const charging=live.sessionStart&&/^(Charging|SuspendedEV|SuspendedEVSE)$/.test(live.status||'');
+   cls=live.status==='Charging'?'chg':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
+   sub=`Checked ${tms(c.at)}${live.meterAt||live.seen?' · Meter '+tms(live.meterAt||live.seen):''} · Refreshes every 30 sec`;
+   const kwh=charging?live.sessionKwh||0:null,st=live.activeStart||live.sessionStart;
+   const cost=charging&&app&&kwh>0?app.cost(st,(Date.now()-Date.parse(st))/1000,kwh):null;
+   m=[['Charging power',live.status==='Charging'&&live.watts!=null?f2(live.watts/1000)+' kW':'0.00 kW'],['Session energy',kwh!=null?f2(kwh)+' kWh':'—'],['Voltage',live.volts?Math.round(live.volts)+' V':'—'],['Current',live.amps!=null&&charging?f2(live.amps)+' A':'0.00 A'],[`Est. cost ${hst?'incl.':'before'} HST`,cost!=null?'$'+f2(cost):'—']];
+   foot=charging?`Connected since ${tm(live.sessionStart)} ET. Totals update after the session ends.${inc}`:`No session right now.${inc}`;
+  }
+  bar.className=cls;
+  bar.innerHTML=`<div class="lv-top"><span class="lv-ico">${PLUG}</span><div class="lv-h"><b>${clean(live&&live.model)||'Grizzl-E'}</b><span class="lv-chip"><i></i>${chip}</span><div class="lv-sub">${sub}</div></div>
+  <div class="lv-btns"><button class="lv-rf" id="lvRf" aria-label="Refresh charger status">${RF}</button><button id="lvMg">Manage</button></div></div>
+  ${m?`<div class="lv-m">${m.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`:''}${foot?`<div class="lv-f">${foot}</div>`:''}`;
+  bar.querySelector('#lvMg').onclick=()=>{if(window.clApp)clApp.settings()};
+  bar.querySelector('#lvRf').onclick=async e=>{const b=e.currentTarget;b.classList.add('spin');const r=await refresh();b.classList.remove('spin');if(r&&r.added)location.reload()};
  }
  // Add finished sessions [{year,start,secs,kwh}] to the local data, skipping ones already there.
  function addSessions(list){
@@ -943,10 +984,10 @@ window.clLive=(()=>{
     s.last=now;s.wh=Math.max(wh,s.wh);
    }
   }
-  c.sess=s;c.at=now;delete c.err;saveCfg(c);
+  const add=addSessions(done);c.addedTotal=(c.addedTotal||0)+add;c.sess=s;c.at=now;delete c.err;saveCfg(c);
   const live={connected:st.online!==false,status:con.status||st.status,watts:ch?watts:0,sessionKwh:wh/1000,sessionStart:key?new Date(key).toISOString():null};
   show(live,c);
-  return{added:addSessions(done),live};
+  return{added:add,live};
  }
 
  // ---- your own relay ----
@@ -957,7 +998,7 @@ window.clLive=(()=>{
    if(r.status===401)throw new Error('wrong key');if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json();
   }catch(e){c.err=netErr(e);saveCfg(c);show(null,c);return{error:c.err}}
   const done=(j.sessions||[]).filter(x=>!x.open),open=(j.sessions||[]).filter(x=>x.open);
-  const added=addSessions(done);
+  const added=addSessions(done);c.addedTotal=(c.addedTotal||0)+added;
   const maxDone=done.length?Math.max(...done.map(x=>x.id)):c.last||0,minOpen=open.length?Math.min(...open.map(x=>x.id)):Infinity;
   c.last=Math.min(maxDone,minOpen-1);c.at=new Date().toISOString();delete c.err;saveCfg(c);
   show(j.live,c);
@@ -970,13 +1011,19 @@ window.clLive=(()=>{
   if(c.url&&c.key)return syncRelay(c);
   return{off:true};
  }
+ async function refresh(){
+  const c=cfg();
+  if(c.mode!=='grizzle'&&c.url&&c.key){try{await fetch(base(c.url)+'/api/poll',{headers:{'X-Key':c.key},cache:'no-store'})}catch(e){}}
+  return sync();
+ }
  async function start(){
   const r=await sync();if(r.off)return;
   if(r.added&&!document.querySelector('dialog[open]'))return location.reload();
-  setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},60000);
+  setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},30000);
+  const hb=document.getElementById('hstBtn');if(hb)hb.addEventListener('click',()=>setTimeout(()=>{if(last)show(...last)},0));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
  }
- return{cfg,saveCfg,sync,start,signIn,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
+ return{cfg,saveCfg,sync,refresh,start,signIn,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
 })();
 clLive.start();
 </script>
