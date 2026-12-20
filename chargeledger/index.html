@@ -122,6 +122,21 @@ main{padding-top:34px;padding-bottom:10px}
 .lv-m>div{padding:0 18px;border-left:1px solid var(--line2)}.lv-m>div:first-child{padding-left:0;border-left:0}
 .lv-m span{display:block;font-size:14px;color:var(--mute)}.lv-m b{display:block;margin-top:4px;font-size:24px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lv-f{margin-top:14px;font-size:13.5px;color:var(--mute)}
+.lv-car{display:grid;grid-template-columns:minmax(0,320px) 1fr;gap:10px 28px;align-items:center;padding:16px 0 4px;border-bottom:1px solid var(--line2)}
+.lv-g{position:relative;text-align:center}.lv-g h4{margin:0 0 2px;font-size:14.5px;font-weight:500;color:var(--ink2)}
+.lv-g svg{display:block;width:100%;height:auto;overflow:visible}
+.lv-g .gv{position:absolute;left:0;right:0;bottom:6px}.lv-g .gv b{display:block;font-size:46px;font-weight:300;letter-spacing:1px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.lv-g .gv b small{font-size:22px;margin-left:2px}.lv-g .gv span{display:block;margin-top:6px;font-size:14px;color:var(--mute)}
+.lv-cs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.lv-cs span{display:block;font-size:14px;color:var(--mute)}.lv-cs b{display:block;margin-top:4px;font-size:21px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.lv-cs p{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
+.lv-car+.lv-m{padding-top:16px}
+.gfill{transition:stroke-dashoffset .6s}
+.chg .gfill{filter:drop-shadow(0 0 6px rgba(47,211,159,.55))}
+.lv-au{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.lv-au ol{margin:8px 0 0;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5}
+.lv-au .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+@media (max-width:760px){.lv-car{grid-template-columns:1fr;gap:14px}.lv-g{max-width:300px;margin:0 auto;width:100%}}
 @keyframes lpulse{50%{opacity:.35}}@keyframes lspin{to{transform:rotate(360deg)}}
 @media (max-width:760px){
  #liveBar{padding:16px 16px 14px}.lv-top{flex-wrap:wrap;gap:12px}.lv-ico{width:42px;height:42px}
@@ -794,10 +809,22 @@ function settingsDlg(){
  <label class="f">Password<input type="password" id="lvPw" autocomplete="current-password" placeholder="${clLive.cfg().token?'Signed in. Enter again only to re-sign in':''}"></label>
  <p>Your password is sent only to Grizzl-E and isn’t saved. Sessions are recorded while ChargeLedger is open; keep it open on a device during a charge for exact timing.</p></div>
  <div id="lvR"><label class="f">Relay address<input type="url" id="lvUrl" placeholder="https://relay.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().url||'')}"></label>
- <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label></div>
+ <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label>
+ <div class="lv-au"><b>myAudi: battery and charge target</b><p class="mu" id="auSt" style="margin:4px 0 0">${clLive.linked()?'Connected'+(clLive.car()&&clLive.car().name?' to your '+esc(clLive.car().name):'')+'. The relay reads the car every 15 minutes, or every 3 while charging.':'Shows the car’s battery level and the charge target you set in the myAudi app.'}</p>
+ <div class="row"><button class="bpri" id="auGo">${clLive.linked()?'Connect again':'Connect myAudi'}</button>${clLive.linked()?'<button class="lnk" id="auOff">Disconnect</button>':''}</div>
+ <div id="auStep" hidden><ol><li><a id="auLink" class="lnk" href="#" target="_blank" rel="noopener">Open the myAudi sign-in</a> and sign in.</li><li>It ends on a page that won’t load (its address starts with <b>localhost</b>). That’s expected. Copy that page’s full address.</li><li>Paste it here and tap Finish.</li></ol>
+ <label class="f">Address from the last page<input type="url" id="auUrl" placeholder="http://localhost:8080/myaudi-callback?code=…" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+ <div class="row"><button class="bpri" id="auFin">Finish</button></div></div>
+ <p class="mu" id="auMsg" aria-live="polite"></p></div></div>
  <p id="lvMsg" class="mu" aria-live="polite"></p>
  <div class="dact"><button class="lnk" id="lvOff">Turn off</button><button class="bpri" id="lvSave">Save and sync</button></div></div>`,()=>{
   const src=$('#lvSrc'),pick=()=>{$('#lvG').hidden=src.value!=='grizzle';$('#lvR').hidden=src.value!=='relay'};src.onchange=pick;pick();
+  const auMsg=t=>{$('#auMsg').textContent=t};
+  $('#auGo').onclick=async()=>{auMsg('Getting the Audi sign-in…');const r=await clLive.audi('start');if(r.error)return auMsg('Couldn’t start: '+r.error+'.');$('#auLink').href=r.url;$('#auStep').hidden=false;auMsg('')};
+  $('#auFin').onclick=async()=>{const u=$('#auUrl').value.trim();if(!u)return auMsg('Paste the address of the page that wouldn’t load.');auMsg('Connecting to your Audi…');
+   const r=await clLive.audi('finish','?url='+encodeURIComponent(u));if(r.error)return auMsg('Couldn’t connect: '+r.error+'.');
+   $('#auStep').hidden=true;$('#auUrl').value='';const car=r.car||{};auMsg(`Connected${car.name?' to your '+car.name:''}${car.soc!=null?`: battery ${Math.round(car.soc)} %, target ${car.target??'—'} %`:''}.`);clLive.sync()};
+  if($('#auOff'))$('#auOff').onclick=async()=>{const r=await clLive.audi('unlink');if(r.error)return auMsg('Couldn’t disconnect: '+r.error+'.');auMsg('myAudi disconnected.');clLive.sync()};
   $('#lvOff').onclick=()=>{clLive.reset();['#lvUrl','#lvKey','#lvPw'].forEach(i=>$(i).value='');$('#lvMsg').textContent='Live data is off on this device.'};
   $('#lvSave').onclick=async()=>{const m=$('#lvMsg');let c=clLive.cfg();
    if(src.value==='grizzle'){const e=$('#lvEmail').value.trim(),pw=$('#lvPw').value;
@@ -909,6 +936,51 @@ window.clLive=(()=>{
  const PLUG='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9fb0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="11" height="18" rx="2.5"/><path d="M9.5 7 7.5 11h3l-2 4"/><path d="M14 9h2.5a2 2 0 0 1 2 2v3.5a1.5 1.5 0 0 0 3 0V8"/><path d="M19.5 4v3M22 4v3"/></svg>';
  const RF='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>';
  const CHIP={Available:'Ready',Preparing:'Plugged in',Charging:'Charging',SuspendedEV:'Car paused',SuspendedEVSE:'Charger paused',Finishing:'Finished',Faulted:'Fault',Unavailable:'Unavailable'};
+
+ // ---- Car battery and charge target, read by the relay from myAudi ----
+ const CAP=97; // usable kWh, Audi RS e-tron GT performance: only for a rough time-to-target when Audi gives none
+ const CSTATE={charging:'Charging',chargePurposeReachedAndConservation:'Done charging',chargePurposeReachedAndNotConservationCharging:'Done charging',readyForCharging:'Ready to charge',notReadyForCharging:'Not charging',conservation:'Holding charge',error:'Charging error',discharging:'Discharging'};
+ const PSTATE={connected:'Plugged in',disconnected:'Unplugged'};
+ const hm=mn=>{mn=Math.max(0,Math.round(mn));const h=Math.floor(mn/60),m=mn%60;return h?`${h} h ${m?m+' min':''}`.trim():`${m} min`};
+ function gauge(soc,target,chg){
+  // Half circle, empty at the left, full at the right, like the myAudi app.
+  const cx=160,cy=160,ro=146,ri=124,L=Math.PI*ri,Lo=Math.PI*ro,pt=(p,r)=>{const a=Math.PI*(1-p/100);return[cx+r*Math.cos(a),cy-r*Math.sin(a)]};
+  const arc=r=>`M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}`;
+  const col=chg?'var(--green)':'#9fb0ff',s=Math.max(0,Math.min(100,soc)),t=target==null?null:Math.max(0,Math.min(100,target));
+  const [x1,y1]=t==null?[0,0]:pt(t,ri-18),[x2,y2]=t==null?[0,0]:pt(t,ro+4);
+  return `<svg viewBox="0 -6 320 172" role="img" aria-label="Battery ${Math.round(s)}%${t!=null?', target '+t+'%':''}">
+  <path d="${arc(ro)}" fill="none" stroke="#2a3350" stroke-width="2"/>
+  <path d="${arc(ro)}" fill="none" stroke="#eef1f8" stroke-width="6" stroke-dasharray="${Lo}" stroke-dashoffset="${Lo*(1-s/100)}" class="gfill"/>
+  <path d="${arc(ri)}" fill="none" stroke="#1c2440" stroke-width="22"/>
+  ${t!=null&&t>s?`<path d="${arc(ri)}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="22" stroke-dasharray="${L*t/100} ${L}"/>`:''}
+  <path d="${arc(ri)}" fill="none" stroke="${col}" stroke-width="22" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-s/100)}" class="gfill"/>
+  ${t!=null?`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#eef1f8" stroke-width="2.5" stroke-linecap="round"/>`:''}
+  </svg>`;
+ }
+ function carHtml(live){
+  const car=live&&live.car;if(!car)return'';
+  if(car.soc==null)return car.error?`<div class="lv-f">myAudi: ${clean(car.error)}</div>`:'';
+  const chg=car.state==='charging'||live.status==='Charging',t=car.target;
+  let left=null;
+  if(t!=null&&car.soc<t){
+   if(car.minsLeft>0)left=hm(car.minsLeft);
+   else if(chg&&live.watts>0)left='≈ '+hm((t-car.soc)/100*CAP/(live.watts/1000)*60);
+  }
+  const stats=[['Charge target',t!=null?t+' %':'—'],['Range',car.rangeKm!=null?Math.round(car.rangeKm)+' km':'—'],
+   ['Time to target',t!=null&&car.soc>=t?'At target':left||'—'],
+   ['Car',CSTATE[car.state]||PSTATE[car.plug]||'—']];
+  const when=car.carAt||car.at;
+  return `<div class="lv-car"><div class="lv-g"><h4>${t!=null?`Target charge set to ${t} %`:'Battery'}</h4>${gauge(car.soc,t,chg)}
+   <div class="gv"><b>${Math.round(car.soc)}<small>%</small></b><span>Battery level</span></div></div>
+   <div class="lv-cs">${stats.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}
+   <p>${clean(car.name)||'Audi'} · from myAudi${when?', '+ago(when):''}${car.error?' · Last read failed: '+clean(car.error):''}</p></div></div>`;
+ }
+ async function audi(step,q){
+  const c=cfg();if(!c.url||!c.key)return{error:'set up your relay first'};
+  try{const r=await fetch(base(c.url)+'/api/audi/'+step+(q||''),{headers:{'X-Key':c.key},cache:'no-store'});const j=await r.json().catch(()=>({}));
+   if(r.status===404||j.error==='not found')return{error:'your relay needs the latest code (myAudi support)'};if(!r.ok||j.ok===false)return{error:j.error||'HTTP '+r.status};return j}
+  catch(e){return{error:netErr(e)}}
+ }
  let last=null;
  function show(live,c){
   if(!bar)return;last=[live,c];bar.hidden=false;
@@ -932,7 +1004,7 @@ window.clLive=(()=>{
   bar.className=cls;
   bar.innerHTML=`<div class="lv-top"><span class="lv-ico">${PLUG}</span><div class="lv-h"><b>${clean(live&&live.model)||'Grizzl-E'}</b><span class="lv-chip"><i></i>${chip}</span><div class="lv-sub">${sub}</div></div>
   <div class="lv-btns"><button class="lv-rf" id="lvRf" aria-label="Refresh charger status">${RF}</button><button id="lvMg">Manage</button></div></div>
-  ${m?`<div class="lv-m">${m.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`:''}${foot?`<div class="lv-f">${foot}</div>`:''}`;
+  ${live&&live.car?carHtml(live):''}${m?`<div class="lv-m">${m.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`:''}${foot?`<div class="lv-f">${foot}</div>`:''}`;
   bar.querySelector('#lvMg').onclick=()=>{if(window.clApp)clApp.settings()};
   bar.querySelector('#lvRf').onclick=async e=>{const b=e.currentTarget;b.classList.add('spin');const r=await refresh();b.classList.remove('spin');if(r&&r.added)location.reload()};
  }
@@ -1028,7 +1100,7 @@ window.clLive=(()=>{
   const hb=document.getElementById('hstBtn');if(hb)hb.addEventListener('click',()=>setTimeout(()=>{if(last)show(...last)},0));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
  }
- return{cfg,saveCfg,sync,refresh,start,signIn,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
+ return{cfg,saveCfg,sync,refresh,start,signIn,audi,linked:()=>!!(last&&last[0]&&last[0].audiLinked),car:()=>last&&last[0]&&last[0].car,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
 })();
 clLive.start();
 </script>
