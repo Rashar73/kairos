@@ -144,6 +144,8 @@ main{padding-top:34px;padding-bottom:10px}
 .gfill{transition:stroke-dashoffset .6s}
 .gchg .gband{animation:gglow 3s ease-in-out infinite}
 @keyframes gglow{0%,100%{filter:drop-shadow(0 0 3px rgba(47,211,159,.35))}50%{filter:drop-shadow(0 0 12px rgba(47,211,159,.85))}}
+.gdone .gband{filter:drop-shadow(0 0 8px rgba(47,211,159,.65))}
+.lv-g .gok,.lv-g .gv b.gok,.lv-cs b.gok{color:var(--green);text-shadow:0 0 10px rgba(47,211,159,.6),0 0 22px rgba(47,211,159,.3)}
 .gpause .gband{filter:drop-shadow(0 0 7px rgba(255,203,73,.6))}
 @media (prefers-reduced-motion:reduce){.gchg .gband{animation:none;filter:drop-shadow(0 0 7px rgba(47,211,159,.6))}}
 .lv-au{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
@@ -971,7 +973,7 @@ window.clLive=(()=>{
   // Half circle, empty at the left, full at the right, like the myAudi app.
   const cx=160,cy=160,ro=146,ri=124,L=Math.PI*ri,Lo=Math.PI*ro,pt=(p,r)=>{const a=Math.PI*(1-p/100);return[cx+r*Math.cos(a),cy-r*Math.sin(a)]};
   const arc=r=>`M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}`;
-  const col=mode==='chg'?'var(--green)':mode==='pause'?'#ffcb49':'#9fb0ff',s=Math.max(0,Math.min(100,soc)),t=target==null?null:Math.max(0,Math.min(100,target));
+  const col=mode==='chg'||mode==='done'?'var(--green)':mode==='pause'?'#ffcb49':'#9fb0ff',s=Math.max(0,Math.min(100,soc)),t=target==null?null:Math.max(0,Math.min(100,target));
   const [x1,y1]=t==null?[0,0]:pt(t,ri-18),[x2,y2]=t==null?[0,0]:pt(t,ro+4);
   return `<svg viewBox="0 -6 320 172" role="img" aria-label="Battery ${Math.round(s)}%${t!=null?', target '+t+'%':''}">
   <path d="${arc(ro)}" fill="none" stroke="#2a3350" stroke-width="2"/>
@@ -982,22 +984,24 @@ window.clLive=(()=>{
   ${t!=null?`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#eef1f8" stroke-width="2.5" stroke-linecap="round"/>`:''}
   </svg>`;
  }
+ // Charge counts as complete only when charging has paused and the battery is within 1 % of the target set in myAudi.
+ const full=live=>{const c=live&&live.car;return!!(c&&c.soc!=null&&c.target!=null&&c.soc>=c.target-1&&/^Suspended/.test(live.status||''))};
  function carHtml(live){
   const car=live&&live.car;if(!car)return'';
   if(car.soc==null)return car.error?`<div class="lv-f">myAudi: ${clean(car.error)}</div>`:'';
-  const chg=live.status==='Charging'||(car.state==='charging'&&!/^Suspended/.test(live.status||'')),pause=!chg&&/^Suspended/.test(live.status||''),mode=chg?'chg':pause?'pause':'',t=car.target;
+  const done=full(live),chg=!done&&(live.status==='Charging'||(car.state==='charging'&&!/^Suspended/.test(live.status||''))),pause=!chg&&!done&&!!live.sessionStart&&/^Suspended/.test(live.status||''),mode=done?'done':chg?'chg':pause?'pause':'',t=car.target;
   let left=null;
-  if(t!=null&&car.soc<t){
+  if(t!=null&&!done){
    if(car.minsLeft>0)left=hm(car.minsLeft);
    else if(chg&&live.watts>0)left='≈ '+hm((t-car.soc)/100*CAP/(live.watts/1000)*60);
   }
   const stats=[['Charge target',t!=null?t+' %':'—'],['Range',car.rangeKm!=null?Math.round(car.rangeKm)+' km':'—'],
-   ['Time to target',t!=null&&car.soc>=t?'At target':left||'—'],
-   ['Car',CSTATE[car.state]||PSTATE[car.plug]||'—']];
+   ['Time to target',done?'Complete':left||'—'],
+   ['Car',done?'Charge complete':CSTATE[car.state]||PSTATE[car.plug]||'—']];
   const when=car.carAt||car.at;
-  return `<div class="lv-car${mode?' g'+mode:''}"><div class="lv-g"><h4>${t!=null?`Target charge set to ${t} %`:'Battery'}</h4>${gauge(car.soc,t,mode)}
-   <div class="gv"><b>${Math.round(car.soc)}<small>%</small></b><span>Battery level</span></div></div>
-   <div class="lv-cs">${stats.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}
+  return `<div class="lv-car${mode?' g'+mode:''}"><div class="lv-g"><h4${done?' class="gok"':''}>${t!=null?`Target charge set to ${t} %`:'Battery'}</h4>${gauge(car.soc,t,mode)}
+   <div class="gv"><b${done?' class="gok"':''}>${Math.round(car.soc)}<small>%</small></b><span>Battery level</span></div></div>
+   <div class="lv-cs">${stats.map(([k,v],i)=>`<div><span>${k}</span><b${done&&i!==1?' class="gok"':''}>${v}</b></div>`).join('')}
    <p>${clean(car.name)||'Audi'} · from myAudi${when?', '+ago(when):''}${car.error?' · Last read failed: '+clean(car.error):''}</p></div></div>`;
  }
  async function audi(step,q){
@@ -1019,7 +1023,9 @@ window.clLive=(()=>{
   else if(!live.connected){cls='bad';chip='Offline';sub=`Grizzl-E isn’t online${live.seen?' · Checked '+tms(live.seen):''}`;foot='Make sure the charger has Wi-Fi.'+inc}
   else{
    const charging=live.sessionStart&&/^(Charging|SuspendedEV|SuspendedEVSE)$/.test(live.status||'');
-   cls=live.status==='Charging'?'chg':/^Suspended/.test(live.status||'')?'pause':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
+   const done=full(live),susp=/^Suspended/.test(live.status||'');
+   // Paused only while a session is on and the car hasn't reached its target (within 1 %).
+   cls=live.status==='Charging'?'chg':susp&&charging&&!done?'pause':'on';chip=done?'Charge complete':susp&&!charging?'Plugged in':CHIP[live.status]||clean(live.status)||'Connected';
    sub=`Checked ${tms(c.at)}${live.meterAt||live.seen?' · Meter '+tms(live.meterAt||live.seen):''} · Refreshes every 30 sec`;
    const kwh=charging?live.sessionKwh||0:null,st=live.activeStart||live.sessionStart;
    const cost=charging&&app&&kwh>0?app.cost(st,(Date.now()-Date.parse(st))/1000,kwh):null;
