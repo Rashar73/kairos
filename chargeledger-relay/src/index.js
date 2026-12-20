@@ -192,6 +192,8 @@ export class Charger extends DurableObject {
     if (open) {
       l.sessionKwh = +(Math.max(0, ((open.last_wh ?? open.meter_start) - open.meter_start) / 1000)).toFixed(3);
       l.sessionStart = open.start_iso;
+      if (open.first_iso) l.activeStart = open.first_iso; // first minute energy flowed (cloud sessions)
+      if (open.last_iso) l.meterAt = open.last_iso; // last time the energy reading went up
     }
     l.connected = this.ctx.getWebSockets().length > 0 || (l.source === "cloud" && l.online === true);
     return l;
