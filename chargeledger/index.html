@@ -142,7 +142,10 @@ main{padding-top:34px;padding-bottom:10px}
 .lv-cs p{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute)}
 .lv-car+.lv-m{padding-top:16px}
 .gfill{transition:stroke-dashoffset .6s}
-.chg .gfill{filter:drop-shadow(0 0 6px rgba(47,211,159,.55))}
+.gchg .gband{animation:gglow 3s ease-in-out infinite}
+@keyframes gglow{0%,100%{filter:drop-shadow(0 0 3px rgba(47,211,159,.35))}50%{filter:drop-shadow(0 0 12px rgba(47,211,159,.85))}}
+.gpause .gband{filter:drop-shadow(0 0 7px rgba(255,203,73,.6))}
+@media (prefers-reduced-motion:reduce){.gchg .gband{animation:none;filter:drop-shadow(0 0 7px rgba(47,211,159,.6))}}
 .lv-au{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .lv-au ol{margin:8px 0 0;padding-left:20px;font-size:13.5px;color:var(--ink2);line-height:1.5}
 .lv-au .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
@@ -964,25 +967,25 @@ window.clLive=(()=>{
  const CSTATE={charging:'Charging',chargePurposeReachedAndConservation:'Done charging',chargePurposeReachedAndNotConservationCharging:'Done charging',readyForCharging:'Ready to charge',notReadyForCharging:'Not charging',conservation:'Holding charge',error:'Charging error',discharging:'Discharging'};
  const PSTATE={connected:'Plugged in',disconnected:'Unplugged'};
  const hm=mn=>{mn=Math.max(0,Math.round(mn));const h=Math.floor(mn/60),m=mn%60;return h?`${h} h ${m?m+' min':''}`.trim():`${m} min`};
- function gauge(soc,target,chg){
+ function gauge(soc,target,mode){
   // Half circle, empty at the left, full at the right, like the myAudi app.
   const cx=160,cy=160,ro=146,ri=124,L=Math.PI*ri,Lo=Math.PI*ro,pt=(p,r)=>{const a=Math.PI*(1-p/100);return[cx+r*Math.cos(a),cy-r*Math.sin(a)]};
   const arc=r=>`M${cx-r} ${cy}A${r} ${r} 0 0 1 ${cx+r} ${cy}`;
-  const col=chg?'var(--green)':'#9fb0ff',s=Math.max(0,Math.min(100,soc)),t=target==null?null:Math.max(0,Math.min(100,target));
+  const col=mode==='chg'?'var(--green)':mode==='pause'?'#ffcb49':'#9fb0ff',s=Math.max(0,Math.min(100,soc)),t=target==null?null:Math.max(0,Math.min(100,target));
   const [x1,y1]=t==null?[0,0]:pt(t,ri-18),[x2,y2]=t==null?[0,0]:pt(t,ro+4);
   return `<svg viewBox="0 -6 320 172" role="img" aria-label="Battery ${Math.round(s)}%${t!=null?', target '+t+'%':''}">
   <path d="${arc(ro)}" fill="none" stroke="#2a3350" stroke-width="2"/>
   <path d="${arc(ro)}" fill="none" stroke="#eef1f8" stroke-width="6" stroke-dasharray="${Lo}" stroke-dashoffset="${Lo*(1-s/100)}" class="gfill"/>
   <path d="${arc(ri)}" fill="none" stroke="#1c2440" stroke-width="22"/>
   ${t!=null&&t>s?`<path d="${arc(ri)}" fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="22" stroke-dasharray="${L*t/100} ${L}"/>`:''}
-  <path d="${arc(ri)}" fill="none" stroke="${col}" stroke-width="22" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-s/100)}" class="gfill"/>
+  <path d="${arc(ri)}" fill="none" stroke="${col}" stroke-width="22" stroke-dasharray="${L}" stroke-dashoffset="${L*(1-s/100)}" class="gfill gband"/>
   ${t!=null?`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#eef1f8" stroke-width="2.5" stroke-linecap="round"/>`:''}
   </svg>`;
  }
  function carHtml(live){
   const car=live&&live.car;if(!car)return'';
   if(car.soc==null)return car.error?`<div class="lv-f">myAudi: ${clean(car.error)}</div>`:'';
-  const chg=car.state==='charging'||live.status==='Charging',t=car.target;
+  const chg=live.status==='Charging'||(car.state==='charging'&&!/^Suspended/.test(live.status||'')),pause=!chg&&/^Suspended/.test(live.status||''),mode=chg?'chg':pause?'pause':'',t=car.target;
   let left=null;
   if(t!=null&&car.soc<t){
    if(car.minsLeft>0)left=hm(car.minsLeft);
@@ -992,7 +995,7 @@ window.clLive=(()=>{
    ['Time to target',t!=null&&car.soc>=t?'At target':left||'—'],
    ['Car',CSTATE[car.state]||PSTATE[car.plug]||'—']];
   const when=car.carAt||car.at;
-  return `<div class="lv-car"><div class="lv-g"><h4>${t!=null?`Target charge set to ${t} %`:'Battery'}</h4>${gauge(car.soc,t,chg)}
+  return `<div class="lv-car${mode?' g'+mode:''}"><div class="lv-g"><h4>${t!=null?`Target charge set to ${t} %`:'Battery'}</h4>${gauge(car.soc,t,mode)}
    <div class="gv"><b>${Math.round(car.soc)}<small>%</small></b><span>Battery level</span></div></div>
    <div class="lv-cs">${stats.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}
    <p>${clean(car.name)||'Audi'} · from myAudi${when?', '+ago(when):''}${car.error?' · Last read failed: '+clean(car.error):''}</p></div></div>`;
