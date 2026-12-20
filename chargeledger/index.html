@@ -110,6 +110,8 @@ main{padding-top:34px;padding-bottom:10px}
 .lv-chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(124,135,160,.16);color:var(--ink2);vertical-align:2px}
 .lv-chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .chg .lv-chip{background:rgba(47,211,159,.14);color:var(--green)}.chg .lv-chip i{box-shadow:0 0 6px var(--green);animation:lpulse 1.6s ease-in-out infinite}
+#liveBar.pause{border-color:rgba(255,203,73,.85);box-shadow:0 0 0 1px rgba(255,203,73,.3),0 0 22px rgba(255,203,73,.3)}
+.pause .lv-chip{background:rgba(255,203,73,.14);color:#ffcb49}.pause .lv-chip i{box-shadow:0 0 6px #ffcb49}
 .on .lv-chip{color:var(--green)}.bad .lv-chip{background:rgba(255,138,101,.14);color:var(--red)}
 .lv-sub{margin-top:4px;font-size:14px;color:var(--mute)}
 .lv-btns{display:flex;gap:10px;flex:none}
@@ -920,7 +922,7 @@ window.clLive=(()=>{
   else if(!live.connected){cls='bad';chip='Offline';sub=`Grizzl-E isn’t online${live.seen?' · Checked '+tms(live.seen):''}`;foot='Make sure the charger has Wi-Fi.'+inc}
   else{
    const charging=live.sessionStart&&/^(Charging|SuspendedEV|SuspendedEVSE)$/.test(live.status||'');
-   cls=live.status==='Charging'?'chg':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
+   cls=live.status==='Charging'?'chg':/^Suspended/.test(live.status||'')?'pause':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
    sub=`Checked ${tms(c.at)}${live.meterAt||live.seen?' · Meter '+tms(live.meterAt||live.seen):''} · Refreshes every 30 sec`;
    const kwh=charging?live.sessionKwh||0:null,st=live.activeStart||live.sessionStart;
    const cost=charging&&app&&kwh>0?app.cost(st,(Date.now()-Date.parse(st))/1000,kwh):null;
