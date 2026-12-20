@@ -1200,9 +1200,10 @@ window.clLive=(()=>{
  async function start(){
   const r=await refresh();if(r.off)return;
   if(r.added&&!document.querySelector('dialog[open]'))return location.reload();
-  setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},30000);
+  // Each tick asks the relay for a fresh read (it reads the car from myAudi at most once a minute), so a changed charge target shows up without tapping refresh.
+  setInterval(async()=>{if(document.hidden)return;const x=await refresh();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},30000);
   const hb=document.getElementById('hstBtn');if(hb)hb.addEventListener('click',()=>setTimeout(()=>{if(last)show(...last)},0));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh().then(x=>{if(x.added)location.reload()})});
  }
  const reach=()=>{const r=last&&last[0]&&last[0].historyReach;if(!r||!r.oldest)return '';return new Date(r.oldest).toLocaleDateString('en-US',{timeZone:'America/Toronto',month:'short',day:'numeric',year:'numeric'})+(r.count?` (${r.count} sessions)`:'')};
  const setupCode=()=>{const c=cfg();return 'CL1.'+btoa(JSON.stringify({u:base(c.url),k:c.key}))};
