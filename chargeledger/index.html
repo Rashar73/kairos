@@ -102,14 +102,16 @@ main{padding-top:34px;padding-bottom:10px}
 <style>
 #liveBar[hidden]{display:none}
 #liveBar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 24px 16px}
-#liveBar.chg{border-color:rgba(47,211,159,.75);box-shadow:0 0 0 1px rgba(47,211,159,.25),0 0 22px rgba(47,211,159,.22)}
-#liveBar.bad{border-color:rgba(255,138,101,.45)}
+#liveBar.chg{border-color:rgba(47,211,159,.85);box-shadow:0 0 0 1px rgba(47,211,159,.25),0 0 22px rgba(47,211,159,.22);animation:lglow 3s ease-in-out infinite}
+@keyframes lglow{0%,100%{box-shadow:0 0 0 1px rgba(47,211,159,.2),0 0 8px rgba(47,211,159,.18)}50%{box-shadow:0 0 0 1px rgba(47,211,159,.45),0 0 30px rgba(47,211,159,.45)}}
 .lv-top{display:flex;align-items:center;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--line2)}
 .lv-ico{width:48px;height:48px;border-radius:12px;background:#222b48;display:grid;place-items:center;flex:none}
 .lv-h{flex:1}.lv-h b{font-size:18px;font-weight:700;color:var(--ink);margin-right:10px}
 .lv-chip{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(124,135,160,.16);color:var(--ink2);vertical-align:2px}
 .lv-chip i{width:7px;height:7px;border-radius:50%;background:currentColor}
 .chg .lv-chip{background:rgba(47,211,159,.14);color:var(--green)}.chg .lv-chip i{box-shadow:0 0 6px var(--green);animation:lpulse 1.6s ease-in-out infinite}
+#liveBar.pause{border-color:rgba(255,203,73,.85);box-shadow:0 0 0 1px rgba(255,203,73,.3),0 0 22px rgba(255,203,73,.3)}
+.pause .lv-chip{background:rgba(255,203,73,.14);color:#ffcb49}.pause .lv-chip i{box-shadow:0 0 6px #ffcb49}
 .on .lv-chip{color:var(--green)}.bad .lv-chip{background:rgba(255,138,101,.14);color:var(--red)}
 .lv-sub{margin-top:4px;font-size:14px;color:var(--mute)}
 .lv-btns{display:flex;gap:10px;flex:none}
@@ -842,7 +844,7 @@ function render(){
  document.querySelectorAll('#tabs button').forEach(b=>b.toggleAttribute('aria-current',false)||(b.dataset.tab===ST.tab&&b.setAttribute('aria-current','page')));
  const ab=document.querySelector('#tabs [aria-current]'),tb=$('#tabs');if(ab&&tb.scrollWidth>tb.clientWidth){const l=ab.offsetLeft-tb.offsetLeft;if(l<tb.scrollLeft||l+ab.offsetWidth>tb.scrollLeft+tb.clientWidth)tb.scrollLeft=Math.max(0,l-20)}
  $('#note').innerHTML=R.note&&!v.hideNote?`<div class="bar-note"><span>${R.note}</span><button class="lnk" data-act="all">All dates</button></div>`:'';
- $('#view').innerHTML=v.html;
+ const lb=$('#liveBar');if(lb)$('#note').before(lb);$('#view').innerHTML=v.html;{const hr=document.querySelector('#view .hero');if(lb&&hr)hr.after(lb)}
  $('#footTxt').textContent=`London, ON · CAD · ${hstTxt()} · Records through ${fMD(REND)}, ${REND.getUTCFullYear()}`;
  if(v.after)v.after();
  const gs=$('#grpSel');if(gs)gs.onchange=()=>{ST.group=gs.value;render()};
@@ -920,7 +922,7 @@ window.clLive=(()=>{
   else if(!live.connected){cls='bad';chip='Offline';sub=`Grizzl-E isn’t online${live.seen?' · Checked '+tms(live.seen):''}`;foot='Make sure the charger has Wi-Fi.'+inc}
   else{
    const charging=live.sessionStart&&/^(Charging|SuspendedEV|SuspendedEVSE)$/.test(live.status||'');
-   cls=live.status==='Charging'?'chg':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
+   cls=live.status==='Charging'?'chg':/^Suspended/.test(live.status||'')?'pause':'on';chip=CHIP[live.status]||clean(live.status)||'Connected';
    sub=`Checked ${tms(c.at)}${live.meterAt||live.seen?' · Meter '+tms(live.meterAt||live.seen):''} · Refreshes every 30 sec`;
    const kwh=charging?live.sessionKwh||0:null,st=live.activeStart||live.sessionStart;
    const cost=charging&&app&&kwh>0?app.cost(st,(Date.now()-Date.parse(st))/1000,kwh):null;
@@ -935,10 +937,12 @@ window.clLive=(()=>{
   bar.querySelector('#lvRf').onclick=async e=>{const b=e.currentTarget;b.classList.add('spin');const r=await refresh();b.classList.remove('spin');if(r&&r.added)location.reload()};
  }
  // Add finished sessions [{year,start,secs,kwh}] to the local data, skipping ones already there.
+ // "MM-DD HH:MM" as minutes into the year, so a session already in the list a minute or two off still counts as the same one
+ const mins=t=>{const[m,d]=t.slice(0,5).split('-').map(Number),[h,mi]=t.slice(6).split(':').map(Number);return((m*31+d)*24+h)*60+mi};
  function addSessions(list){
   const d=window.CL_DATA;if(!d)return 0;let added=0;
-  const has=new Set(d.raw.map(r=>r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
-  for(const x of list){if(x.year!==d.year||has.has(x.start)||!(x.kwh>0))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);has.add(x.start);added++}
+  const have=d.raw.map(r=>mins(r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
+  for(const x of list){if(x.year!==d.year||!(x.kwh>0))continue;const k=mins(x.start);if(have.some(v=>Math.abs(v-k)<=3))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);have.push(k);added++}
   if(added){d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);localStorage.setItem(window.CL_KEY,JSON.stringify(d))}
   return added;
  }
