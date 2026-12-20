@@ -14,7 +14,17 @@
 <script>
 /* Charging data is never part of this page: it is loaded from a file on this device and kept only in its local storage. */
 window.CL_KEY='chargeledger-data-v1';
-window.CL_DATA=(()=>{try{const d=JSON.parse(localStorage.getItem(CL_KEY)||'null');return d&&Array.isArray(d.raw)&&d.raw.length&&d.confirmed?d:null}catch(e){return null}})();
+/* Keep only the numbers and dates the app uses, so a tampered data file or relay copy can't put code on the page. */
+window.CL_CLEAN=d=>{
+ if(!d||typeof d!=='object'||!Array.isArray(d.raw)||!d.confirmed||typeof d.confirmed!=='object')return null;
+ const num=v=>{v=+v;return isFinite(v)?v:0},int=v=>Math.max(0,Math.floor(num(v))),nums=(a,n)=>Array.isArray(a)?a.slice(0,n).map(int):null;
+ const raw=d.raw.filter(r=>Array.isArray(r)&&/^\d\d-\d\d \d\d:\d\d$/.test(r[1])).map(r=>[int(r[0]),r[1],num(r[2]),num(r[3])]);
+ const extra={},ex=d.extra&&typeof d.extra==='object'?d.extra:{};
+ for(const k of Object.keys(ex)){const x=ex[k];if(!/^\d+$/.test(k)||!x||typeof x!=='object')continue;const e={};if(Array.isArray(x.unplug))e.unplug=nums(x.unplug,4);if(x.charger!=null&&isFinite(+x.charger))e.charger=+x.charger;extra[k]=e}
+ const c=d.confirmed;if(!Array.isArray(c.start)||!Array.isArray(c.end)||!Array.isArray(c.bill))return null;
+ return{...d,year:int(d.year)||new Date().getFullYear(),raw,extra,bills:(Array.isArray(d.bills)?d.bills:[]).filter(Array.isArray).map(b=>nums(b,3)),confirmed:{start:nums(c.start,3),end:nums(c.end,3),bill:nums(c.bill,3)}};
+};
+window.CL_DATA=(()=>{try{const d=CL_CLEAN(JSON.parse(localStorage.getItem(CL_KEY)||'null'));return d&&d.raw.length?d:null}catch(e){return null}})();
 if(!window.CL_DATA)document.documentElement.classList.add('cl-empty');
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1135,7 +1145,7 @@ clLive.start();
 document.querySelectorAll('.clFile').forEach(inp=>inp.addEventListener('change',async()=>{
  const f=inp.files[0],err=document.getElementById('clErr');if(!f)return;
  try{
-  const d=JSON.parse(await f.text());
+  const d=CL_CLEAN(JSON.parse(await f.text()));
   if(!d||d.app!=='ChargeLedger'||!Array.isArray(d.raw)||!d.raw.length||!d.confirmed)throw new Error('That is not a ChargeLedger data file.');
   localStorage.setItem(CL_KEY,JSON.stringify(d));location.reload();
  }catch(e){const m=e instanceof SyntaxError?'That file could not be read.':e.message;if(err&&document.documentElement.classList.contains('cl-empty'))err.textContent=m;else alert(m)}
@@ -1146,7 +1156,7 @@ document.querySelectorAll('.clFile').forEach(inp=>inp.addEventListener('change',
  const go=document.getElementById('clGo');if(!go)return;
  const err=document.getElementById('clErr');
  const parse=t=>{t=t.trim();
-  const m=t.match(/CL1\.([A-Za-z0-9+/=]+)/);if(m){try{const o=JSON.parse(atob(m[1]));if(o.u&&o.k)return{url:o.u,key:o.k}}catch(e){}}
+  const m=t.match(/CL1\.([A-Za-z0-9+/=]+)/);if(m){try{const o=JSON.parse(atob(m[1]));if(o.u&&o.k&&/^https:\/\//.test(o.u))return{url:String(o.u).replace(/\/+$/,''),key:String(o.k)}}catch(e){}}
   const p=t.split(/\s+/);if(p.length===2&&/^https:\/\//.test(p[0]))return{url:p[0].replace(/\/+$/,''),key:p[1]};
   return null};
  const W=(y,m,d)=>[y,m,d],pad=n=>String(n).padStart(2,'0');
