@@ -1,4 +1,7 @@
-# Make up two long random passwords (letters and numbers only).
-# CHARGER_TOKEN goes in the charger's OCPP address; READ_KEY goes in ChargeLedger settings.
-CHARGER_TOKEN=
+# READ_KEY: make up a long random password (letters and numbers). It goes in ChargeLedger settings.
 READ_KEY=
+# Your Grizzl-E Connect app email and password. The relay reads your charger from the same cloud as the app.
+GRIZZLE_EMAIL=
+GRIZZLE_PASSWORD=
+# Only for the OCPP route (leave blank if your charger's OCPP settings are locked)
+CHARGER_TOKEN=

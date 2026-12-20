@@ -8,6 +8,12 @@
 //   GET https://<host>/api/sessions?since=<id>       ChargeLedger reads sessions (header  X-Key: <READ_KEY>)
 //   GET https://<host>/api/live                      current status only (same header)
 //   GET https://<host>/                              plain health text
+//
+// Two ways to get data (use either):
+//   - OCPP: the charger reports straight to this relay (needs OCPP unlocked on the charger).
+//   - Grizzl-E Connect cloud: set GRIZZLE_EMAIL and GRIZZLE_PASSWORD and the relay reads the same
+//     cloud the Grizzl-E Connect app uses, once a minute. Nothing changes on the charger.
+//     This API is not documented by United Chargers and may change.
 
 import { DurableObject } from "cloudflare:workers";
 
@@ -37,6 +43,12 @@ export default {
     }
 
     return new Response("ChargeLedger relay is running.\n", { headers: { "content-type": "text/plain" } });
+  },
+
+  // Cron trigger (every minute): read the Grizzl-E Connect cloud.
+  async scheduled(event, env, ctx) {
+    if (!env.GRIZZLE_EMAIL || !env.GRIZZLE_PASSWORD) return;
+    ctx.waitUntil(stub(env).fetch(new Request("https://do/poll")));
   },
 };
 
@@ -103,6 +115,11 @@ export class Charger extends DurableObject {
       reason TEXT
     )`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
+    // Columns for sessions read from the Grizzl-E Connect cloud (added later, so add them if missing)
+    const cols = this.sql.exec("PRAGMA table_info(sessions)").toArray().map((c) => c.name);
+    for (const c of ["cloud_key TEXT", "first_iso TEXT", "last_iso TEXT"])
+      if (!cols.includes(c.split(" ")[0])) this.sql.exec(`ALTER TABLE sessions ADD COLUMN ${c}`);
+    this.sql.exec("CREATE UNIQUE INDEX IF NOT EXISTS sessions_cloud_key ON sessions(cloud_key)");
     this.upstream = null;
   }
 
@@ -137,12 +154,29 @@ export class Charger extends DurableObject {
       return json({ sessions: this.listSessions(since), live: this.liveView() });
     }
     if (url.pathname === "/live") return json({ live: this.liveView() });
+    if (url.pathname === "/poll") {
+      try {
+        await this.poll();
+        return json({ ok: true, live: this.liveView() });
+      } catch (e) {
+        this.live({ cloudError: String(e && e.message) });
+        return json({ ok: false, error: String(e && e.message) }, 502);
+      }
+    }
     return json({ error: "not found" }, 404);
   }
 
   listSessions(since) {
     const rows = this.sql.exec("SELECT * FROM sessions WHERE id > ? ORDER BY id", since).toArray();
     return rows.map((r) => {
+      if (r.cloud_key) {
+        // Cloud sessions: start and length cover only the minutes when energy was flowing,
+        // so a car that waits for off-peak is costed at the right rate.
+        const first = r.first_iso || r.start_iso;
+        const { year, stamp } = localStamp(first);
+        const secs = r.last_iso ? Math.max(0, Math.round((Date.parse(r.last_iso) - Date.parse(first)) / 1000)) : 0;
+        return { id: r.id, year, start: stamp, startIso: first, secs, kwh: +((r.last_wh || 0) / 1000).toFixed(3), open: !r.stop_iso };
+      }
       const { year, stamp } = localStamp(r.start_iso);
       const endWh = r.meter_stop ?? r.last_wh ?? r.meter_start;
       const kwh = Math.max(0, (endWh - r.meter_start) / 1000);
@@ -159,8 +193,106 @@ export class Charger extends DurableObject {
       l.sessionKwh = +(Math.max(0, ((open.last_wh ?? open.meter_start) - open.meter_start) / 1000)).toFixed(3);
       l.sessionStart = open.start_iso;
     }
-    l.connected = this.ctx.getWebSockets().length > 0;
+    l.connected = this.ctx.getWebSockets().length > 0 || (l.source === "cloud" && l.online === true);
     return l;
+  }
+
+  // ---- Grizzl-E Connect cloud ----
+  async cloud(method, path, body, auth = true) {
+    const base = this.env.GRIZZLE_API || "https://connect-api.unitedchargers.com";
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "*/*",
+      "User-Agent": "ChargeLedgerRelay/1.0",
+      "x-app-platform": "ios",
+      "x-app-version": "v1.7.3 (221)",
+      "x-application-name": "Grizzl-E Connect",
+    };
+    if (auth) headers.Authorization = "Bearer " + this.get("cloudToken");
+    const r = await fetch(base + path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const text = await r.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch {}
+    return { status: r.status, data, text };
+  }
+
+  async cloudLogin() {
+    const refresh = this.get("cloudRefresh");
+    if (refresh) {
+      const r = await this.cloud("POST", "/client/auth/refresh-token", { refreshToken: refresh }, false);
+      if (r.status < 400 && r.data && r.data.token) return this.saveTokens(r.data);
+    }
+    const r = await this.cloud("POST", "/client/auth/login", { emailOrPhone: this.env.GRIZZLE_EMAIL, password: this.env.GRIZZLE_PASSWORD }, false);
+    if (r.status >= 400 && r.text.includes("oAuthUsersMustUseSocialLogin"))
+      throw new Error("this Grizzl-E account signs in with Google or Apple; make an email account and share the charger with it");
+    if (r.status >= 400 || !r.data || !r.data.token) throw new Error("Grizzl-E sign-in refused (HTTP " + r.status + ")");
+    this.saveTokens(r.data);
+  }
+  saveTokens(d) {
+    this.set("cloudToken", d.token);
+    if (d.refreshToken) this.set("cloudRefresh", d.refreshToken);
+  }
+
+  async poll() {
+    if (!this.get("cloudToken")) await this.cloudLogin();
+    const path = "/client/stations?includeShared=true&getLegacySchedulePrices=true";
+    let r = await this.cloud("GET", path);
+    if (r.status === 401) {
+      await this.cloudLogin();
+      r = await this.cloud("GET", path);
+    }
+    if (r.status >= 400) throw new Error("Grizzl-E cloud answered HTTP " + r.status);
+    let list = r.data;
+    if (list && !Array.isArray(list)) list = list.stations || list.data || list.items;
+    if (!Array.isArray(list) || !list.length) throw new Error("no charger on this Grizzl-E account");
+    const st = (this.env.GRIZZLE_STATION && list.find((s) => [s.id, s._id, s.identity, s.serialNumber].includes(this.env.GRIZZLE_STATION))) || list[0];
+    const con = (st.connectors || [])[0] || {};
+    const ch = con.charge && typeof con.charge === "object" ? con.charge : null;
+    const now = new Date().toISOString();
+    const num = (v) => (Array.isArray(v) ? num(v[0]) : v == null || v === "" || !isFinite(+v) ? null : +v);
+
+    let watts = null;
+    if (ch) {
+      const kw = num(ch.power) ?? num((ch.meterValues || {}).powerActiveImport);
+      watts = kw == null ? null : Math.round(kw * 1000);
+    }
+    this.live({
+      source: "cloud",
+      online: st.online !== false,
+      status: con.status || st.status || null,
+      error: con.errorCode && con.errorCode !== "NoError" ? con.errorCode : null,
+      watts: ch ? watts : 0,
+      amps: ch ? num((ch.meterValues || {}).currentImport) : 0,
+      volts: ch ? num((ch.meterValues || {}).voltage) : null,
+      model: (st.model && (st.model.displayName || st.model.name)) || (st.bootNotification || {}).chargePointModel || null,
+      cloudError: null,
+    });
+
+    const open = this.sql.exec("SELECT * FROM sessions WHERE cloud_key IS NOT NULL AND stop_iso IS NULL ORDER BY id DESC LIMIT 1").toArray()[0];
+    const key = ch && ch.startAt ? String(ch.startAt) : null;
+
+    // The session the app showed last time has ended (or a new one started): close it.
+    if (open && open.cloud_key !== key) {
+      this.sql.exec("UPDATE sessions SET stop_iso = ? WHERE id = ?", open.last_iso || now, open.id);
+    }
+    if (!key) return;
+
+    const wh = num(ch.energy) ?? 0;
+    const row = this.sql.exec("SELECT * FROM sessions WHERE cloud_key = ?", key).toArray()[0];
+    if (!row) {
+      const flowing = wh > 0 || (watts || 0) > 0;
+      this.sql.exec(
+        "INSERT INTO sessions (cloud_key, start_iso, meter_start, last_wh, first_iso, last_iso) VALUES (?, ?, 0, ?, ?, ?)",
+        key, new Date(key).toISOString(), wh, flowing ? new Date(Date.now() - 60000).toISOString() : null, flowing ? now : null
+      );
+      return;
+    }
+    if (row.stop_iso) return;
+    if (wh > (row.last_wh || 0) || (watts || 0) > 0) {
+      // Energy moved since the last look: charging was active during the past minute.
+      const first = row.first_iso || new Date(Date.now() - 60000).toISOString();
+      this.sql.exec("UPDATE sessions SET last_wh = ?, first_iso = ?, last_iso = ? WHERE id = ?", Math.max(wh, row.last_wh || 0), first, now, row.id);
+    }
   }
 
   // ---- OCPP ----
