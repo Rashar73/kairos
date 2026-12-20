@@ -820,7 +820,7 @@ function dateDlg(){
   $('#dApply').onclick=()=>{const v=dr.value;let r;if(v==='mtd')r={k:'mtd'};else if(v==='all')r={k:'all'};else if(v==='custom'){let a=df.value,b=dt.value;if(!a||!b)return;if(a>b)[a,b]=[b,a];r={k:'custom',from:a,to:b}}else r={k:'cycle',s:+v.slice(1)};if(ST.tab==='compare')ST.crange=r;else ST.range=r;ST.page=0;closeDlg();render()};
  });
 }
-function settingsDlg(){
+function settingsOpen(){
  openDlg('Calculation settings',`<label class="f">Estimated period length (days)<input type="number" id="cl" inputmode="numeric" min="15" max="60" placeholder="Monthly" value="${ST.clen??''}"></label>
  <p>Leave blank for monthly estimates or enter 15–60 days. The ${fMD(CONFIRMED.bill)} bill always covers ${fR2(CONFIRMED.start,CONFIRMED.end)}. Monthly estimates count back from ${fMD(CONFIRMED.start)} or forward from ${fMD(addDays(CONFIRMED.end,1))}, using the last day of shorter months when needed.</p>
  <label class="f">Pricing<select id="pm" class="sel"><option value="hist"${ST.pricing==='hist'?' selected':''}>Historical rates by charging date</option><option value="current"${ST.pricing==='current'?' selected':''}>Apply ${PRICES[PRICES.length-1].label} rates to all sessions</option></select></label>
@@ -867,6 +867,63 @@ function settingsDlg(){
    if(L!==ST.clen){ST.clen=L;CY=cycles();ST.range={k:'mtd'};if(ST.crange.k==='cycle')ST.crange={k:'all'}}ST.pricing=$('#pm').value;CACHE.clear();closeDlg();render()};
  });
 }
+/* ---------- settings lock: password (and optional Face ID / passcode) kept only on this device ---------- */
+const clLock=(()=>{
+ const KEY='chargeledger-lock-v1',IDLE=5*60e3,enc=new TextEncoder();
+ const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+ const get=()=>{try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}},put=v=>{v?localStorage.setItem(KEY,JSON.stringify(v)):localStorage.removeItem(KEY)};
+ let until=0,fails=0,waitTill=0;
+ async function derive(pw,salt,iter){const k=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);return b64(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},k,256))}
+ const same=(a,b)=>{if(a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
+ async function setPw(pw){const salt=crypto.getRandomValues(new Uint8Array(16)),iter=310000,o=get()||{};put({...o,salt:b64(salt),iter,hash:await derive(pw,salt,iter)});until=Date.now()+IDLE}
+ async function check(pw){const o=get();if(!o)return true;if(Date.now()<waitTill)return false;const ok=same(await derive(pw,unb64(o.salt),o.iter),o.hash);
+  if(ok){fails=0;until=Date.now()+IDLE}else if(++fails>=5){waitTill=Date.now()+30e3*Math.min(8,2**(fails-5))}return ok}
+ async function canBio(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}}
+ async function addBio(){const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'ChargeLedger'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'ChargeLedger settings',displayName:'ChargeLedger settings'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},timeout:60000}});
+  const o=get();if(!o)return;o.cred=b64(c.rawId);put(o)}
+ async function bio(){const o=get();if(!o||!o.cred)return false;const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64(o.cred)}],userVerification:'required',timeout:60000}});
+  if(!a||!a.response||!(new Uint8Array(a.response.authenticatorData)[32]&4))return false;fails=0;until=Date.now()+IDLE;return true}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)until=0});
+ return{on:()=>!!get(),bioOn:()=>!!(get()||{}).cred,open:()=>!get()||Date.now()<until,touch(){if(until)until=Date.now()+IDLE},lock(){until=0},wait:()=>Math.max(0,Math.ceil((waitTill-Date.now())/1000)),
+  setPw,check,canBio,addBio,bio,dropBio(){const o=get();if(o){delete o.cred;put(o)}},clear(){put(null);until=0;fails=0;waitTill=0}};
+})();
+function lockDlg(next){
+ openDlg('Settings are locked',`<p style="margin-top:6px">Enter your settings password${clLock.bioOn()?' or use Face ID':''} to change rates, the relay or myAudi.</p>
+ <label class="f">Settings password<input type="password" id="lkPw" autocomplete="current-password" enterkeyhint="go"></label>
+ <p id="lkMsg" style="color:var(--red);min-height:1.5em;margin:6px 0 0" aria-live="polite"></p>
+ <div class="dact"><button class="lnk" id="lkForgot">Forgot password?</button><span class="row" style="display:flex;gap:10px">${clLock.bioOn()?'<button class="pbtn" id="lkBio" style="height:42px;padding:0 14px">Use Face ID</button>':''}<button class="bpri" id="lkGo">Unlock</button></span></div>
+ <div id="lkReset" hidden class="livef"><p>Resetting removes the password <b>and</b> signs this device out of live data (relay address, read key and Grizzl-E sign-in), so nobody can use Forgot password to get at them. Your charging history stays. Afterwards, set up live data again with your setup code or relay key.</p>
+ <div class="dact" style="margin-top:12px"><button class="lnk" id="lkNo">Cancel</button><button class="bpri" id="lkYes" style="background:var(--red)">Reset and sign out</button></div></div>`,()=>{
+  const pw=$('#lkPw'),msg=t=>{$('#lkMsg').textContent=t};
+  const go=async()=>{const w=clLock.wait();if(w)return msg(`Too many tries. Wait ${w} seconds.`);if(!pw.value)return msg('Enter your password.');
+   const ok=await clLock.check(pw.value);if(ok){next();return}pw.value='';pw.focus();msg(clLock.wait()?`Too many tries. Wait ${clLock.wait()} seconds.`:'That password isn’t right.')};
+  $('#lkGo').onclick=go;pw.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();go()}};
+  const bio=async()=>{try{if(await clLock.bio())next();else msg('Face ID didn’t confirm it was you.')}catch(e){msg('Face ID was cancelled. Use your password.')}};
+  if($('#lkBio'))$('#lkBio').onclick=bio;
+  $('#lkForgot').onclick=()=>{$('#lkReset').hidden=false};$('#lkNo').onclick=()=>{$('#lkReset').hidden=true};
+  $('#lkYes').onclick=()=>{clLock.clear();try{clLive.reset()}catch(e){}next()};
+  if(!clLock.bioOn())setTimeout(()=>pw.focus(),50);
+ });
+}
+function lockSection(){
+ const on=clLock.on();
+ dbody.insertAdjacentHTML('beforeend',`<div class="livef" id="lkSec"><h3 style="margin-top:0">Settings password</h3>
+ <p>${on?'Settings are locked with a password. They lock again when you leave the app or after 5 minutes.':'Ask for a password before anyone can open these settings on this device.'} It stops someone using your phone from seeing or changing your relay key and myAudi connection. It’s kept only on this device, so set it on each device you use.</p>
+ <div class="row2"><label class="f">${on?'New password':'Password'}<input type="password" id="lkN1" autocomplete="new-password"></label><label class="f">Type it again<input type="password" id="lkN2" autocomplete="new-password"></label></div>
+ <div id="lkBioRow" hidden style="margin-top:12px"></div>
+ <p id="lkSMsg" class="mu" aria-live="polite"></p>
+ <div class="dact">${on?'<button class="lnk" id="lkOff">Remove password</button>':'<span></span>'}<button class="bpri" id="lkSet">${on?'Change password':'Set password'}</button></div></div>`);
+ const msg=t=>{$('#lkSMsg').textContent=t};
+ $('#lkSet').onclick=async()=>{const a=$('#lkN1').value,b=$('#lkN2').value;if(a.length<4)return msg('Use at least 4 characters.');if(a!==b)return msg('The two passwords don’t match.');
+  await clLock.setPw(a);settingsOpen();lockSection();$('#lkSMsg').textContent=on?'Password changed.':'Password set. Settings will ask for it next time.';$('#lkSec').scrollIntoView({block:'nearest'})};
+ if($('#lkOff'))$('#lkOff').onclick=()=>{clLock.clear();settingsOpen();lockSection();$('#lkSMsg').textContent='Password removed. Settings open without asking.'};
+ if(on)clLock.canBio().then(ok=>{if(!ok||!$('#lkBioRow'))return;const r=$('#lkBioRow');r.hidden=false;
+  r.innerHTML=clLock.bioOn()?'<span class="mu">Face ID can also unlock settings.</span> <button class="lnk" id="lkBioOff">Turn off Face ID</button>':'<button class="pbtn" id="lkBioOn" style="height:40px;padding:0 14px">Also unlock with Face ID</button>';
+  if($('#lkBioOn'))$('#lkBioOn').onclick=async()=>{try{await clLock.addBio();settingsOpen();lockSection();msg('Face ID turned on for settings.')}catch(e){msg('Face ID wasn’t set up'+(e&&e.name==='NotAllowedError'?' (cancelled).':'.'))}};
+  if($('#lkBioOff'))$('#lkBioOff').onclick=()=>{clLock.dropBio();settingsOpen();lockSection();msg('Face ID turned off. Use your password.')}});
+}
+function settingsDlg(){const show=()=>{settingsOpen();lockSection()};if(clLock.open()){clLock.touch();show()}else lockDlg(show)}
+dbody.addEventListener('input',()=>clLock.touch());
 function howDlg(){
  const zero=SS.filter(s=>s.secs===0).length,cap=SS.filter(s=>activeSecs(s)<s.secs);
  const words=['No','One','Two','Three','Four','Five','Six','Seven','Eight','Nine'];
