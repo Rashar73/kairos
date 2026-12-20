@@ -1,6 +1,6 @@
 // ChargeLedger service worker: the app opens without a connection and updates when it is back online.
 // It only stores the app's own files and fonts. Charging sessions live in the page's local storage, never here.
-const VERSION = 'chargeledger-v18';
+const VERSION = 'chargeledger-v19';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];
 
