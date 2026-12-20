@@ -915,6 +915,7 @@ window.clLive=(()=>{
   const n=c.addedTotal||0,inc=n?` ${n} completed session${n===1?'':'s'} from Connect included.`:'';
   if(!live){cls='bad';chip='No data';sub=`Couldn’t reach ${src}${c.err?': '+clean(c.err):''}${c.at?' · Last sync '+ago(c.at):''}`;foot='ChargeLedger keeps trying every 30 seconds.'}
   else if(live.cloudError){cls='bad';chip='Error';sub=`The relay couldn’t read Grizzl-E Connect: ${clean(live.cloudError)}`;foot='Check the relay’s GRIZZLE_EMAIL and GRIZZLE_PASSWORD secrets in Cloudflare.'}
+  else if(live.cloudReady===false&&!live.source){cls='bad';chip='Setup needed';sub='The relay doesn’t have your Grizzl-E sign-in yet.';foot='In Cloudflare, open chargeledger-relay → Settings → Variables and Secrets and add GRIZZLE_EMAIL and GRIZZLE_PASSWORD (exact names, as secrets), then tap refresh.'}
   else if(!live.connected&&!live.status&&!live.source){chip='Waiting';sub='Relay connected. Waiting for its first Grizzl-E reading (up to a minute).'}
   else if(!live.connected){cls='bad';chip='Offline';sub=`Grizzl-E isn’t online${live.seen?' · Checked '+tms(live.seen):''}`;foot='Make sure the charger has Wi-Fi.'+inc}
   else{
@@ -1017,7 +1018,7 @@ window.clLive=(()=>{
   return sync();
  }
  async function start(){
-  const r=await sync();if(r.off)return;
+  const r=await refresh();if(r.off)return;
   if(r.added&&!document.querySelector('dialog[open]'))return location.reload();
   setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},30000);
   const hb=document.getElementById('hstBtn');if(hb)hb.addEventListener('click',()=>setTimeout(()=>{if(last)show(...last)},0));
