@@ -100,6 +100,7 @@ main{padding-top:34px;padding-bottom:10px}
 }
 </style>
 <style>
+#liveBar[hidden]{display:none}
 #liveBar{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 16px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2)}
 #liveBar .ld{width:9px;height:9px;border-radius:50%;background:var(--mute2);flex:none}
 #liveBar.chg{border-color:rgba(47,211,159,.45);box-shadow:0 0 18px rgba(47,211,159,.12)}
@@ -766,15 +767,26 @@ function settingsDlg(){
  <label class="f">Pricing<select id="pm" class="sel"><option value="hist"${ST.pricing==='hist'?' selected':''}>Historical rates by charging date</option><option value="current"${ST.pricing==='current'?' selected':''}>Apply ${PRICES[PRICES.length-1].label} rates to all sessions</option></select></label>
  <p>Changes apply to this visit. Adjusting cycle length resets the range to month to date.</p><p id="clErr" style="color:var(--red)" hidden>Enter a length from 15 to 60 days, or leave it blank.</p>
  <div class="dact"><button class="lnk" id="sReset">Restore defaults</button><button class="bpri" id="sApply">Apply settings</button></div>
- <div class="livef"><h3 style="margin-top:0">Grizzl-E live data</h3><p>Adds new sessions from your charger relay automatically and shows when the car is charging. Stays on this device.</p>
- <label class="f">Relay address<input type="url" id="lvUrl" placeholder="https://relay.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().url||'')}"></label>
- <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label>
+ <div class="livef"><h3 style="margin-top:0">Grizzl-E live data</h3><p>Adds new sessions automatically and shows when the car is charging. Everything stays on this device.</p>
+ <label class="f">Get data from<select id="lvSrc" class="sel"><option value="grizzle">My Grizzl-E Connect account</option><option value="relay"${clLive.cfg().mode==='relay'||(clLive.cfg().url&&!clLive.cfg().mode)?' selected':''}>My own relay</option></select></label>
+ <div id="lvG"><label class="f">Grizzl-E Connect email<input type="email" id="lvEmail" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().email||'')}"></label>
+ <label class="f">Password<input type="password" id="lvPw" autocomplete="current-password" placeholder="${clLive.cfg().token?'Signed in. Enter again only to re-sign in':''}"></label>
+ <p>Your password is sent only to Grizzl-E and isn’t saved. Sessions are recorded while ChargeLedger is open; keep it open on a device during a charge for exact timing.</p></div>
+ <div id="lvR"><label class="f">Relay address<input type="url" id="lvUrl" placeholder="https://relay.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().url||'')}"></label>
+ <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label></div>
  <p id="lvMsg" class="mu" aria-live="polite"></p>
  <div class="dact"><button class="lnk" id="lvOff">Turn off</button><button class="bpri" id="lvSave">Save and sync</button></div></div>`,()=>{
-  $('#lvOff').onclick=()=>{clLive.reset();$('#lvUrl').value='';$('#lvKey').value='';$('#lvMsg').textContent='Live data is off on this device.'};
-  $('#lvSave').onclick=async()=>{const u=$('#lvUrl').value.trim(),k=$('#lvKey').value.trim(),m=$('#lvMsg');if(!/^https:\/\//.test(u)||!k){m.textContent='Enter the relay’s https address and its read key.';return}
-   const c=clLive.cfg();if(c.url!==u)c.last=0;c.url=u;c.key=k;clLive.saveCfg(c);m.textContent='Syncing…';const r=await clLive.sync();
-   if(r.error){m.textContent='Couldn’t sync: '+r.error+'.';return}m.textContent=r.added?`Added ${r.added} new session${r.added===1?'':'s'}. Reloading…`:'Connected. No new sessions yet.';if(r.added)setTimeout(()=>location.reload(),900)};
+  const src=$('#lvSrc'),pick=()=>{$('#lvG').hidden=src.value!=='grizzle';$('#lvR').hidden=src.value!=='relay'};src.onchange=pick;pick();
+  $('#lvOff').onclick=()=>{clLive.reset();['#lvUrl','#lvKey','#lvPw'].forEach(i=>$(i).value='');$('#lvMsg').textContent='Live data is off on this device.'};
+  $('#lvSave').onclick=async()=>{const m=$('#lvMsg');let c=clLive.cfg();
+   if(src.value==='grizzle'){const e=$('#lvEmail').value.trim(),pw=$('#lvPw').value;
+    if(!e){m.textContent='Enter your Grizzl-E Connect email.';return}
+    if(pw||!c.token||c.email!==e){if(!pw){m.textContent='Enter your Grizzl-E Connect password.';return}m.textContent='Signing in…';const r=await clLive.signIn(e,pw);$('#lvPw').value='';if(r.error){m.textContent='Couldn’t sign in: '+r.error+'.';return}}
+    c=clLive.cfg();c.mode='grizzle';clLive.saveCfg(c);
+   }else{const u=$('#lvUrl').value.trim(),k=$('#lvKey').value.trim();if(!/^https:\/\//.test(u)||!k){m.textContent='Enter the relay’s https address and its read key.';return}
+    if(c.url!==u)c.last=0;c.mode='relay';c.url=u;c.key=k;clLive.saveCfg(c)}
+   m.textContent='Syncing…';const r=await clLive.sync();
+   if(r.error){m.textContent='Couldn’t sync: '+r.error+'.';return}m.textContent=r.added?`Added ${r.added} new session${r.added===1?'':'s'}. Reloading…`:'Connected. Your charger’s status is shown at the top.';if(r.added)setTimeout(()=>location.reload(),900)};
   $('#sReset').onclick=()=>{$('#cl').value='';$('#pm').value='hist'};
   $('#sApply').onclick=()=>{const v=$('#cl').value.trim();let L=null;if(v){L=Math.round(+v);if(!(L>=15&&L<=60)){$('#clErr').hidden=false;return}}
    if(L!==ST.clen){ST.clen=L;CY=cycles();ST.range={k:'mtd'};if(ST.crange.k==='cycle')ST.crange={k:'all'}}ST.pricing=$('#pm').value;CACHE.clear();closeDlg();render()};
@@ -853,46 +865,108 @@ if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
 }
 </script>
 <script>
-/* Live data from the Grizzl-E: sessions come from your own relay (see chargeledger-relay) and are added to this device's local storage. */
+/* Live data from the Grizzl-E. Two sources:
+   - "grizzle": this page signs in to the Grizzl-E Connect cloud (the app's own server) and reads the charger while ChargeLedger is open.
+   - "relay": your own relay (see chargeledger-relay) collects sessions around the clock.
+   Sessions are added to this device's local storage only. */
 window.clLive=(()=>{
- const KEY='chargeledger-live-v1',bar=document.getElementById('liveBar');
+ const KEY='chargeledger-live-v1',bar=document.getElementById('liveBar'),API='https://connect-api.unitedchargers.com';
  const cfg=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')||{}}catch(e){return{}}};
  const saveCfg=c=>localStorage.setItem(KEY,JSON.stringify(c));
  const base=u=>String(u||'').trim().replace(/\/+$/,'');
  const tm=iso=>new Date(iso).toLocaleTimeString('en-US',{timeZone:'America/Toronto',hour:'numeric',minute:'2-digit'});
  const ago=iso=>{const m=Math.round((Date.now()-Date.parse(iso))/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+ const stamp=iso=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));return{year:+p.year,start:`${p.month}-${p.day} ${p.hour}:${p.minute}`}};
+ const num=v=>Array.isArray(v)?num(v[0]):v==null||v===''||!isFinite(+v)?null:+v;
  const STATUS={Available:'Ready, no car plugged in',Preparing:'Car plugged in, waiting to charge',Charging:'Charging',SuspendedEV:'Car paused charging',SuspendedEVSE:'Charger paused charging',Finishing:'Session finished',Faulted:'Charger fault',Unavailable:'Charger unavailable'};
+ const who=c=>c.mode==='grizzle'?'Grizzl-E Connect':'your Grizzl-E relay';
  function show(live,c){
   if(!bar)return;bar.hidden=false;bar.className='';
-  if(!live){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Couldn’t reach your Grizzl-E relay${c.err?' ('+c.err+')':''}.</span>${c.at?`<span class="mu">Last sync ${ago(c.at)}</span>`:''}`;return}
-  if(!live.connected){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E offline${live.seen?' since '+tm(live.seen):''}</span><span class="mu">Synced ${ago(c.at)}</span>`;return}
+  if(!live){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Couldn’t reach ${who(c)}${c.err?' ('+c.err+')':''}.</span>${c.at?`<span class="mu">Last sync ${ago(c.at)}</span>`:''}`;return}
+  if(!live.connected){bar.className='bad';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E offline</span><span class="mu">Checked ${ago(c.at)}</span>`;return}
   if(live.sessionStart&&(live.status==='Charging'||live.status==='SuspendedEV'||live.status==='SuspendedEVSE')){
    const kw=live.watts!=null?(live.watts/1000).toFixed(1)+' kW':'';
    bar.className=live.status==='Charging'?'chg':'on';
    bar.innerHTML=`<span class="ld"></span><span><b>${STATUS[live.status]}</b>${kw&&live.status==='Charging'?' · '+kw:''} · ${(live.sessionKwh||0).toFixed(2)} kWh since ${tm(live.sessionStart)}</span><span class="mu">Live</span>`;return}
-  bar.className='on';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E · ${STATUS[live.status]||live.status||'Connected'}</span><span class="mu">Synced ${ago(c.at)}</span>`;
+  bar.className='on';bar.innerHTML=`<span class="ld"></span><span>Grizzl-E · ${STATUS[live.status]||live.status||'Connected'}</span><span class="mu">Checked ${ago(c.at)}</span>`;
  }
- async function sync(){
-  const c=cfg();if(!c.url||!c.key)return{off:true};
+ // Add finished sessions [{year,start,secs,kwh}] to the local data, skipping ones already there.
+ function addSessions(list){
+  const d=window.CL_DATA;if(!d)return 0;let added=0;
+  const has=new Set(d.raw.map(r=>r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
+  for(const x of list){if(x.year!==d.year||has.has(x.start)||!(x.kwh>0))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);has.add(x.start);added++}
+  if(added){d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);localStorage.setItem(window.CL_KEY,JSON.stringify(d))}
+  return added;
+ }
+ const netErr=e=>e instanceof TypeError?navigator.onLine===false?'you’re offline':'Grizzl-E’s server blocked the request from this web page':e.message;
+
+ // ---- Grizzl-E Connect cloud, straight from this page ----
+ async function gz(method,path,body,token){
+  const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;
+  const r=await fetch(API+path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+  return{status:r.status,data:j,text:t};
+ }
+ async function signIn(email,password){
+  let r;try{r=await gz('POST','/client/auth/login',{emailOrPhone:email,password})}catch(e){return{error:netErr(e)}}
+  if(r.status>=400&&r.text.includes('oAuthUsersMustUseSocialLogin'))return{error:'this account signs in with Google or Apple. Create an email login in the Grizzl-E app and share the charger with it'};
+  if(r.status>=400||!r.data||!r.data.token)return{error:r.status===401||r.status===400?'wrong email or password':'sign-in failed (HTTP '+r.status+')'};
+  const c=cfg();c.mode='grizzle';c.email=email;c.token=r.data.token;c.refresh=r.data.refreshToken||c.refresh;delete c.err;saveCfg(c);return{ok:true};
+ }
+ async function stations(c){
+  const path='/client/stations?includeShared=true&getLegacySchedulePrices=true';
+  let r=await gz('GET',path,null,c.token);
+  if(r.status===401&&c.refresh){
+   const f=await gz('POST','/client/auth/refresh-token',{refreshToken:c.refresh});
+   if(f.status<400&&f.data&&f.data.token){c.token=f.data.token;if(f.data.refreshToken)c.refresh=f.data.refreshToken;saveCfg(c);r=await gz('GET',path,null,c.token)}
+  }
+  if(r.status===401)throw new Error('signed out, enter your Grizzl-E password again in settings');
+  if(r.status>=400)throw new Error('HTTP '+r.status);
+  let l=r.data;if(l&&!Array.isArray(l))l=l.stations||l.data||l.items;
+  if(!Array.isArray(l)||!l.length)throw new Error('no charger on this account');
+  return l;
+ }
+ async function syncGrizzle(c){
+  let list;try{list=await stations(c)}catch(e){c.err=netErr(e);saveCfg(c);show(null,c);return{error:c.err}}
+  const st=list[0],con=(st.connectors||[])[0]||{},ch=con.charge&&typeof con.charge==='object'?con.charge:null,now=new Date().toISOString();
+  const kw=ch?(num(ch.power)??num((ch.meterValues||{}).powerActiveImport)):0,watts=kw==null?null:Math.round(kw*1000),wh=ch?num(ch.energy)??0:0;
+  const key=ch&&ch.startAt?String(ch.startAt):null;let s=c.sess||null,done=[];
+  // The session seen last time is gone (car unplugged) or replaced: it's finished.
+  if(s&&s.key!==key){if(s.first)done.push({...stamp(s.first),secs:Math.max(0,Math.round((Date.parse(s.last)-Date.parse(s.first))/1000)),kwh:+(s.wh/1000).toFixed(3)});s=null}
+  if(key){
+   if(!s)s={key,wh:0,first:null,last:null};
+   if(wh>s.wh||(watts||0)>0){
+    // Energy flowed since the last check. If the page just opened mid-session, the cloud's start time is the best guess.
+    if(!s.first)s.first=s.wh===0&&wh>0&&!c.sess?new Date(key).toISOString():new Date(Date.now()-60000).toISOString();
+    s.last=now;s.wh=Math.max(wh,s.wh);
+   }
+  }
+  c.sess=s;c.at=now;delete c.err;saveCfg(c);
+  const live={connected:st.online!==false,status:con.status||st.status,watts:ch?watts:0,sessionKwh:wh/1000,sessionStart:key?new Date(key).toISOString():null};
+  show(live,c);
+  return{added:addSessions(done),live};
+ }
+
+ // ---- your own relay ----
+ async function syncRelay(c){
   let j;
   try{
    const r=await fetch(base(c.url)+'/api/sessions?since='+(c.last||0),{headers:{'X-Key':c.key},cache:'no-store'});
    if(r.status===401)throw new Error('wrong key');if(!r.ok)throw new Error('HTTP '+r.status);j=await r.json();
-  }catch(e){c.err=e.message==='Failed to fetch'?'no connection':e.message;saveCfg(c);show(null,c);return{error:c.err}}
-  const d=window.CL_DATA;let added=0;
+  }catch(e){c.err=netErr(e);saveCfg(c);show(null,c);return{error:c.err}}
   const done=(j.sessions||[]).filter(x=>!x.open),open=(j.sessions||[]).filter(x=>x.open);
-  if(d){
-   const has=new Set(d.raw.map(r=>r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
-   for(const x of done){
-    if(x.year!==d.year||has.has(x.start)||x.kwh<=0)continue; // already there, another year, or no energy
-    d.raw.push([next++,x.start,x.secs,x.kwh]);has.add(x.start);added++;
-   }
-   if(added){d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);localStorage.setItem(window.CL_KEY,JSON.stringify(d))}
-  }
+  const added=addSessions(done);
   const maxDone=done.length?Math.max(...done.map(x=>x.id)):c.last||0,minOpen=open.length?Math.min(...open.map(x=>x.id)):Infinity;
   c.last=Math.min(maxDone,minOpen-1);c.at=new Date().toISOString();delete c.err;saveCfg(c);
   show(j.live,c);
   return{added,live:j.live};
+ }
+
+ async function sync(){
+  const c=cfg();
+  if(c.mode==='grizzle'&&c.token)return syncGrizzle(c);
+  if(c.url&&c.key)return syncRelay(c);
+  return{off:true};
  }
  async function start(){
   const r=await sync();if(r.off)return;
@@ -900,7 +974,7 @@ window.clLive=(()=>{
   setInterval(async()=>{if(document.hidden)return;const x=await sync();if(x.added&&!document.querySelector('dialog[open]'))location.reload()},60000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
  }
- return{cfg,saveCfg,sync,start,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
+ return{cfg,saveCfg,sync,start,signIn,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
 })();
 clLive.start();
 </script>
