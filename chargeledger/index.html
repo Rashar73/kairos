@@ -353,13 +353,21 @@ html.cl-empty #clImport{display:grid;place-items:center;min-height:100vh;min-hei
 .cli p{color:var(--mute);margin:0 0 18px}
 .cli .pick{display:block;text-align:center;background:var(--pri);color:#fff;border-radius:10px;padding:12px 16px;font-weight:600;cursor:pointer}
 .cli .pick input{display:none}
-.cli .err{color:#c0334d;margin:12px 0 0;font-size:14px}
+.cli .err{color:#ff8a65;margin:12px 0 0;font-size:14px}
+.cli textarea{width:100%;height:84px;border:1px solid #2c3650;border-radius:10px;padding:10px 12px;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:#0e1424;resize:none;margin:0 0 12px}
+.cli .go{display:block;width:100%;background:var(--pri);color:#fff;border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer}
+.cli .go[disabled]{opacity:.6}
+.cli .or{display:block;text-align:center;margin:16px 0 0;font-size:14px;color:var(--mute);cursor:pointer}
+.cli .or input{display:none}
+.cli .or u{color:var(--ink2)}
 </style>
 <div id="clImport"><div class="cli">
  <h1>ChargeLedger</h1>
- <p>Choose your ChargeLedger data file to load your charging sessions and bills. They are saved only on this device and never uploaded.</p>
- <label class="pick">Choose data file<input type="file" class="clFile"></label>
+ <p>Load your sessions from your Grizzl-E relay. In ChargeLedger on another device (or in Safari), open Settings → Grizzl-E live data and tap <b>Copy setup code</b>, then paste it here.</p>
+ <textarea id="clCode" placeholder="Setup code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Setup code"></textarea>
+ <button class="go" id="clGo">Connect</button>
  <p class="err" id="clErr" role="status"></p>
+ <label class="or">or <u>choose a data file</u><input type="file" class="clFile"></label>
 </div></div>
 <footer class="wrap foot" id="foot"><span id="footTxt">London, ON · CAD · Includes 13% HST</span><button class="lnk" id="howBtn">How costs are calculated</button> · <label class="lnk" style="cursor:pointer">Replace data file<input type="file" class="clFile" style="display:none"></label></footer>
 <dialog id="dlg" aria-labelledby="dlgTitle"><div class="dlg" id="dlgBody"></div></dialog>
@@ -803,13 +811,14 @@ function settingsDlg(){
  <label class="f">Pricing<select id="pm" class="sel"><option value="hist"${ST.pricing==='hist'?' selected':''}>Historical rates by charging date</option><option value="current"${ST.pricing==='current'?' selected':''}>Apply ${PRICES[PRICES.length-1].label} rates to all sessions</option></select></label>
  <p>Changes apply to this visit. Adjusting cycle length resets the range to month to date.</p><p id="clErr" style="color:var(--red)" hidden>Enter a length from 15 to 60 days, or leave it blank.</p>
  <div class="dact"><button class="lnk" id="sReset">Restore defaults</button><button class="bpri" id="sApply">Apply settings</button></div>
- <div class="livef"><h3 style="margin-top:0">Grizzl-E live data</h3><p>Adds new sessions automatically and shows when the car is charging. Everything stays on this device.</p>
+ <div class="livef"><h3 style="margin-top:0">Grizzl-E live data</h3><p>Adds new sessions automatically and shows when the car is charging. With your own relay, a private copy of your data is kept on the relay so other devices can load it with a setup code.</p>
  <label class="f">Get data from<select id="lvSrc" class="sel"><option value="grizzle">My Grizzl-E Connect account</option><option value="relay"${clLive.cfg().mode==='relay'||(clLive.cfg().url&&!clLive.cfg().mode)?' selected':''}>My own relay</option></select></label>
  <div id="lvG"><label class="f">Grizzl-E Connect email<input type="email" id="lvEmail" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().email||'')}"></label>
  <label class="f">Password<input type="password" id="lvPw" autocomplete="current-password" placeholder="${clLive.cfg().token?'Signed in. Enter again only to re-sign in':''}"></label>
  <p>Your password is sent only to Grizzl-E and isn’t saved. Sessions are recorded while ChargeLedger is open; keep it open on a device during a charge for exact timing.</p></div>
  <div id="lvR"><label class="f">Relay address<input type="url" id="lvUrl" placeholder="https://relay.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(clLive.cfg().url||'')}"></label>
  <label class="f">Read key<input type="password" id="lvKey" autocomplete="off" value="${esc(clLive.cfg().key||'')}"></label>
+ ${clLive.cfg().url&&clLive.cfg().key?`<div class="row" style="margin-top:14px"><button class="bpri" id="lvCode">Copy setup code</button></div><p class="mu" id="lvCodeMsg" style="margin:6px 0 0">Use it to open ChargeLedger on another device or from your Home Screen without the data file.${clLive.reach()?` Grizzl-E’s history goes back to ${esc(clLive.reach())}.`:''}</p>`:''}
  <div class="lv-au"><b>myAudi: battery and charge target</b><p class="mu" id="auSt" style="margin:4px 0 0">${clLive.linked()?'Connected'+(clLive.car()&&clLive.car().name?' to your '+esc(clLive.car().name):'')+'. The relay reads the car every 15 minutes, or every 3 while charging.':'Shows the car’s battery level and the charge target you set in the myAudi app.'}</p>
  <div class="row"><button class="bpri" id="auGo">${clLive.linked()?'Connect again':'Connect myAudi'}</button>${clLive.linked()?'<button class="lnk" id="auOff">Disconnect</button>':''}</div>
  <div id="auStep" hidden><ol><li><a id="auLink" class="lnk" href="#" target="_blank" rel="noopener">Open the myAudi sign-in</a> and sign in.</li><li>It ends on a page that won’t load (its address starts with <b>localhost</b>). That’s expected. Copy that page’s full address.</li><li>Paste it here and tap Finish.</li></ol>
@@ -820,6 +829,9 @@ function settingsDlg(){
  <div class="dact"><button class="lnk" id="lvOff">Turn off</button><button class="bpri" id="lvSave">Save and sync</button></div></div>`,()=>{
   const src=$('#lvSrc'),pick=()=>{$('#lvG').hidden=src.value!=='grizzle';$('#lvR').hidden=src.value!=='relay'};src.onchange=pick;pick();
   const auMsg=t=>{$('#auMsg').textContent=t};
+  if($('#lvCode'))$('#lvCode').onclick=async()=>{const code=clLive.setupCode(),m=$('#lvCodeMsg');
+   try{await navigator.clipboard.writeText(code);m.textContent='Copied. Paste it into ChargeLedger on the other device. It works like a password, so keep it private.'}
+   catch(e){m.innerHTML='Copy this code: <input readonly class="sel" style="width:100%;margin-top:6px" value="'+esc(code)+'">';const i=m.querySelector('input');i.focus();i.select()}};
   $('#auGo').onclick=async()=>{auMsg('Getting the Audi sign-in…');const r=await clLive.audi('start');if(r.error)return auMsg('Couldn’t start: '+r.error+'.');$('#auLink').href=r.url;$('#auStep').hidden=false;auMsg('')};
   $('#auFin').onclick=async()=>{const u=$('#auUrl').value.trim();if(!u)return auMsg('Paste the address of the page that wouldn’t load.');auMsg('Connecting to your Audi…');
    const r=await clLive.audi('finish','?url='+encodeURIComponent(u));if(r.error)return auMsg('Couldn’t connect: '+r.error+'.');
@@ -1014,7 +1026,9 @@ window.clLive=(()=>{
  function addSessions(list){
   const d=window.CL_DATA;if(!d)return 0;let added=0;
   const have=d.raw.map(r=>mins(r[1]));let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
-  for(const x of list){if(x.year!==d.year||!(x.kwh>0))continue;const k=mins(x.start);if(have.some(v=>Math.abs(v-k)<=3))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);have.push(k);added++}
+  // Sessions already in the list are kept as they are: only add ones after the newest one there.
+  const newest=have.length?Math.max(...have):-Infinity;
+  for(const x of list){if(x.year!==d.year||!(x.kwh>0))continue;const k=mins(x.start);if(k<newest-3||have.some(v=>Math.abs(v-k)<=3))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);have.push(k);added++}
   if(added){d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);localStorage.setItem(window.CL_KEY,JSON.stringify(d))}
   return added;
  }
@@ -1079,9 +1093,20 @@ window.clLive=(()=>{
   const maxDone=done.length?Math.max(...done.map(x=>x.id)):c.last||0,minOpen=open.length?Math.min(...open.map(x=>x.id)):Infinity;
   c.last=Math.min(maxDone,minOpen-1);c.at=new Date().toISOString();delete c.err;saveCfg(c);
   show(j.live,c);
+  saveToRelay(c);
   return{added,live:j.live};
  }
 
+ // Keep a copy of this device's data (sessions, bills, billing cycle) on the relay, so ChargeLedger on
+ // another device or the Home Screen can load it with the setup code instead of the data file.
+ let savedOnce=false;
+ async function saveToRelay(c){
+  const d=window.CL_DATA;if(savedOnce||!d||d.fallback)return;savedOnce=true;
+  const body=JSON.stringify(d);let h=0;for(let i=0;i<body.length;i++)h=(h*31+body.charCodeAt(i))|0;
+  if(c.savedSig===h)return;
+  try{const r=await fetch(base(c.url)+'/api/profile',{method:'POST',headers:{'X-Key':c.key,'Content-Type':'application/json'},body,cache:'no-store'});
+   if(r.ok){const x=cfg();x.savedSig=h;saveCfg(x)}}catch(e){}
+ }
  async function sync(){
   const c=cfg();
   if(c.mode==='grizzle'&&c.token)return syncGrizzle(c);
@@ -1100,7 +1125,9 @@ window.clLive=(()=>{
   const hb=document.getElementById('hstBtn');if(hb)hb.addEventListener('click',()=>setTimeout(()=>{if(last)show(...last)},0));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync().then(x=>{if(x.added)location.reload()})});
  }
- return{cfg,saveCfg,sync,refresh,start,signIn,audi,linked:()=>!!(last&&last[0]&&last[0].audiLinked),car:()=>last&&last[0]&&last[0].car,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
+ const reach=()=>{const r=last&&last[0]&&last[0].historyReach;if(!r||!r.oldest)return '';return new Date(r.oldest).toLocaleDateString('en-US',{timeZone:'America/Toronto',month:'short',day:'numeric',year:'numeric'})+(r.count?` (${r.count} sessions)`:'')};
+ const setupCode=()=>{const c=cfg();return 'CL1.'+btoa(JSON.stringify({u:base(c.url),k:c.key}))};
+ return{cfg,saveCfg,sync,refresh,start,signIn,audi,reach,setupCode,linked:()=>!!(last&&last[0]&&last[0].audiLinked),car:()=>last&&last[0]&&last[0].car,reset(){localStorage.removeItem(KEY);if(bar)bar.hidden=true}};
 })();
 clLive.start();
 </script>
@@ -1114,6 +1141,45 @@ document.querySelectorAll('.clFile').forEach(inp=>inp.addEventListener('change',
  }catch(e){const m=e instanceof SyntaxError?'That file could not be read.':e.message;if(err&&document.documentElement.classList.contains('cl-empty'))err.textContent=m;else alert(m)}
  inp.value='';
 }));
+// ---- First run without the data file: load everything from the relay with a setup code ----
+(()=>{
+ const go=document.getElementById('clGo');if(!go)return;
+ const err=document.getElementById('clErr');
+ const parse=t=>{t=t.trim();
+  const m=t.match(/CL1\.([A-Za-z0-9+/=]+)/);if(m){try{const o=JSON.parse(atob(m[1]));if(o.u&&o.k)return{url:o.u,key:o.k}}catch(e){}}
+  const p=t.split(/\s+/);if(p.length===2&&/^https:\/\//.test(p[0]))return{url:p[0].replace(/\/+$/,''),key:p[1]};
+  return null};
+ const W=(y,m,d)=>[y,m,d],pad=n=>String(n).padStart(2,'0');
+ go.addEventListener('click',async()=>{
+  const c=parse(document.getElementById('clCode').value);
+  if(!c){err.textContent='That doesn’t look like a setup code. Copy it again from Settings → Grizzl-E live data.';return}
+  go.disabled=true;err.textContent='';go.textContent='Loading your sessions…';
+  try{
+   const get=async path=>{const r=await fetch(c.url+path,{headers:{'X-Key':c.key},cache:'no-store'});if(r.status===401)throw new Error('the relay didn’t accept that code');return r};
+   const pr=await get('/api/profile');const prof=pr.ok?(await pr.json()).profile:null;
+   const sr=await get('/api/sessions?since=0');if(!sr.ok)throw new Error('the relay answered HTTP '+sr.status);
+   const all=(await sr.json()).sessions||[];
+   const now=new Date(),ty=+now.toLocaleString('en-CA',{timeZone:'America/Toronto',year:'numeric'});
+   let d=prof&&Array.isArray(prof.raw)&&prof.confirmed?prof:null;
+   if(!d){
+    // No copy of the data on the relay yet: monthly billing estimates until a device with the data file connects.
+    const m=now.getMonth()+1,pm=m===1?12:m-1,py=m===1?ty-1:ty;
+    d={app:'ChargeLedger',format:1,year:ty,raw:[],extra:{},bills:[],fallback:true,confirmed:{start:W(py,pm,1),end:W(py,pm,new Date(py,pm,0).getDate()),bill:W(ty,m,Math.min(11,now.getDate()))}};
+   }
+   const mins=t=>{const[a,b]=t.slice(0,5).split('-').map(Number),[h,mi]=t.slice(6).split(':').map(Number);return((a*31+b)*24+h)*60+mi};
+   const have=d.raw.map(r=>mins(r[1])),newest=have.length?Math.max(...have):-Infinity;let next=Math.max(0,...d.raw.map(r=>r[0]))+1;
+   for(const x of all.filter(x=>!x.open&&x.year===d.year&&x.kwh>0)){const k=mins(x.start);if(k<newest-3||have.some(v=>Math.abs(v-k)<=3))continue;d.raw.push([next++,x.start,x.secs,x.kwh]);have.push(k)}
+   d.raw.sort((a,b)=>a[1]<b[1]?-1:a[1]>b[1]?1:0);
+   if(d.fallback)d.raw.forEach((r,i)=>r[0]=i+1);
+   if(!d.raw.length)throw new Error('the relay doesn’t have any finished sessions for '+d.year+' yet');
+   const done=all.filter(x=>!x.open),open=all.filter(x=>x.open);
+   const last=Math.min(done.length?Math.max(...done.map(x=>x.id)):0,open.length?Math.min(...open.map(x=>x.id))-1:Infinity);
+   localStorage.setItem(CL_KEY,JSON.stringify(d));
+   localStorage.setItem('chargeledger-live-v1',JSON.stringify({mode:'relay',url:c.url,key:c.key,last,addedTotal:0}));
+   location.reload();
+  }catch(e){err.textContent='Couldn’t load from the relay: '+(e instanceof TypeError?'it couldn’t be reached':e.message)+'.';go.disabled=false;go.textContent='Connect'}
+ });
+})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 </script>
 </body>
