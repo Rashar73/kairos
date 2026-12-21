@@ -1,4 +1,0 @@
-# Make up two long random passwords (letters and numbers only).
-# CHARGER_TOKEN goes in the charger's OCPP address; READ_KEY goes in ChargeLedger settings.
-CHARGER_TOKEN=
-READ_KEY=

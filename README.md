@@ -12,8 +12,5 @@ Kairos is a research tool, not financial advice.
 
 ## ChargeLedger
 
-`chargeledger/` is a separate app: an EV home-charging cost dashboard for London Hydro price
-plans. **Open it:** https://rashar73.github.io/kairos/chargeledger/
-
-It ships with no charging data. On first open it asks for a ChargeLedger data file (JSON); the
-sessions and bills in it are saved only in that device's local storage and never leave it.
+ChargeLedger, the EV home-charging cost dashboard, now has its own repository:
+[chargeledger](https://github.com/Rashar73/chargeledger). **Open it:** https://rashar73.github.io/chargeledger/
